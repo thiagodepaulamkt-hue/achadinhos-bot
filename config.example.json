@@ -1,0 +1,132 @@
+{
+  "numeroWhatsApp": "",
+  "administradores": [],
+  "grupos": [
+    "Achadinhos Pomar App - Grupo VIP - 01",
+    "Achadinhos Pomar App - Grupo VIP - 02",
+    "Achadinhos Pomar App - Grupo VIP - 03"
+  ],
+  "agenda": {
+    "inicio": "08:00",
+    "fim": "21:00",
+    "intervaloMinutos": 60,
+    "ordemPlataformas": [
+      "mercadolivre",
+      "shopee"
+    ],
+    "seFalharUsarOutraPlataforma": true
+  },
+  "diasDaSemana": [
+    "dom",
+    "seg",
+    "ter",
+    "qua",
+    "qui",
+    "sex",
+    "sab"
+  ],
+  "fusoHorario": "America/Sao_Paulo",
+  "variacaoMinutos": 1,
+  "intervaloEntreGruposSegundos": [
+    20,
+    45
+  ],
+  "comissaoMinima": 8,
+  "precoMinimo": 12,
+  "precoMaximo": 400,
+  "naoRepetirPorDias": 15,
+  "similaridadeTituloMesmoDia": 0.7,
+  "mudas": {
+    "intercalar": true,
+    "inverterACadaDia": true
+  },
+  "palavrasChave": {
+    "mudas": [
+      "muda de orquidea",
+      "orquidea adulta",
+      "muda orquidea phalaenopsis",
+      "muda orquidea dendrobium",
+      "muda orquidea cattleya",
+      "muda rosa do deserto",
+      "rosa do deserto enxertada",
+      "muda frutifera enxertada",
+      "muda de jabuticaba",
+      "muda de limao",
+      "muda de manga",
+      "muda de pitaya",
+      "muda de mirtilo",
+      "muda de amora",
+      "muda de acerola",
+      "muda de lichia",
+      "muda de figo",
+      "muda de uva",
+      "muda de abacate",
+      "muda de cereja",
+      "muda de morango",
+      "muda de suculenta",
+      "muda de cacto",
+      "muda de hortensia",
+      "muda de azaleia",
+      "muda de jasmim",
+      "muda de bougainville",
+      "muda de lavanda",
+      "muda de antúrio",
+      "muda de costela de adao",
+      "muda de bonsai",
+      "muda de pimenta"
+    ],
+    "outros": [
+      "vaso para orquidea",
+      "substrato para orquidea",
+      "adubo para orquidea",
+      "adubo organico",
+      "fertilizante plantas",
+      "substrato para plantas",
+      "terra adubada",
+      "sementes horta",
+      "sementes de flores",
+      "kit jardinagem",
+      "ferramentas jardinagem",
+      "tesoura de poda",
+      "regador",
+      "pulverizador jardim",
+      "mangueira jardim",
+      "irrigacao gotejamento",
+      "vaso autoirrigavel",
+      "vaso para plantas",
+      "cachepot",
+      "horta vertical",
+      "suporte para vasos",
+      "estufa para plantas",
+      "luminaria solar jardim",
+      "tela sombrite"
+    ]
+  },
+  "palavrasProibidas": [
+    "artificial",
+    "falsa",
+    "plastico decorativo",
+    "replica",
+    "permanente"
+  ],
+  "shopee": {
+    "appId": "",
+    "secret": "",
+    "notaMinima": 4.5,
+    "vendasMinimas": 20
+  },
+  "mercadolivre": {
+    "linkAfiliadoExemplo": "https://meli.la/1dEoeRJ",
+    "etiqueta": "",
+    "cookieSessao": "",
+    "vendasMinimas": 10,
+    "notaMinima": 4.3,
+    "comissaoPorCategoria": {
+      "MLB1621": null
+    }
+  },
+  "mensagem": {
+    "cabecalho": "🔥 ACHADO DO DIA",
+    "assinatura": "📢 PomarApp (Ofertas)"
+  }
+}

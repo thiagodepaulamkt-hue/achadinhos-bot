@@ -1,0 +1,20 @@
+{
+  "name": "achadinhos-bot",
+  "version": "1.0.0",
+  "description": "Robô que posta achadinhos de jardinagem (Shopee + Mercado Livre) com link de afiliado em grupos de WhatsApp",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "testar-busca": "node src/testar-busca.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "jimp": "^1.6.0",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

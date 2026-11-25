@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a4d">
+<title>PomarApp Robô</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>">
+<style>
+  :root {
+    --bg: #f4f6f3; --card: #fff; --txt: #1d2420; --sub: #5f6b64; --linha: #e2e7e3;
+    --verde: #1f7a4d; --verde-claro: #e3f3ea; --vermelho: #c0392b; --vermelho-claro: #fbeae8;
+    --amarelo: #8a6100; --amarelo-claro: #fff4d6; --raio: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111513; --card: #1b201d; --txt: #e8ece9; --sub: #9aa59f; --linha: #2c3430;
+      --verde: #3fb07a; --verde-claro: #183326; --vermelho: #ef6b5d; --vermelho-claro: #3a1e1b;
+      --amarelo: #e6b84a; --amarelo-claro: #352c14; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--txt); padding-bottom: 96px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--verde); color: #fff; padding: 14px 16px 0; }
+  header h1 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  header h1 .ponto { width: 10px; height: 10px; border-radius: 50%; background: #ccc; margin-left: auto; }
+  header h1 .ponto.on { background: #7dffb5; box-shadow: 0 0 0 3px rgba(125,255,181,.25); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  nav button { flex: 0 0 auto; background: none; border: 0; color: rgba(255,255,255,.75); font: inherit; font-size: 14px; padding: 8px 12px 10px; border-bottom: 3px solid transparent; }
+  nav button.ativo { color: #fff; border-bottom-color: #fff; font-weight: 600; }
+  main { max-width: 640px; margin: 0 auto; padding: 14px; }
+  section { display: none; } section.ativo { display: block; }
+  .card { background: var(--card); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--sub); }
+  .card p { margin: 6px 0; }
+  .sub { color: var(--sub); font-size: 14px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  .ajuda { font-weight: 400; color: var(--sub); font-size: 13px; display: block; margin-top: 2px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--bg); color: var(--txt); }
+  textarea { min-height: 120px; resize: vertical; font-size: 14px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--verde); outline-offset: 1px; }
+  .linha2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  html, body { overflow-x: hidden; }
+  .check { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 10px 0; }
+  .check input { width: 22px; height: 22px; flex: none; accent-color: var(--verde); }
+  .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dias label { margin: 0; text-align: center; padding: 8px 0; border: 1px solid var(--linha); border-radius: 10px; font-weight: 500; }
+  .dias input { display: none; }
+  .dias label:has(input:checked) { background: var(--verde); color: #fff; border-color: var(--verde); }
+  button.btn { display: block; width: 100%; font: inherit; font-weight: 600; padding: 13px; border-radius: 12px; border: 1px solid var(--linha); background: var(--card); color: var(--txt); margin-top: 8px; }
+  button.btn.primario { background: var(--verde); color: #fff; border-color: var(--verde); }
+  button.btn.perigo { color: var(--vermelho); }
+  button.btn:disabled { opacity: .55; }
+  .salvar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--linha); display: none; z-index: 6; }
+  .salvar.mostrar { display: block; }
+  .salvar button { max-width: 612px; margin: 0 auto; }
+  .alerta { background: var(--amarelo-claro); color: var(--amarelo); border-radius: 10px; padding: 10px 12px; margin: 6px 0; font-size: 14px; }
+  .estado { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .estado strong { font-size: 20px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .pill.ok { background: var(--verde-claro); color: var(--verde); }
+  .pill.nao { background: var(--vermelho-claro); color: var(--vermelho); }
+  .codigo { font: 700 34px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-align: center; padding: 14px; background: var(--verde-claro); color: var(--verde); border-radius: 12px; margin: 10px 0; user-select: all; }
+  .numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+  .numeros div { background: var(--bg); border-radius: 12px; padding: 12px 6px; }
+  .numeros b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  ul.lista { list-style: none; margin: 0; padding: 0; }
+  ul.lista li { padding: 9px 0; border-bottom: 1px solid var(--linha); font-size: 14px; display: flex; gap: 8px; }
+  ul.lista li:last-child { border-bottom: 0; }
+  ul.lista li .h { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 92px; }
+  .previa { display: none; margin-top: 12px; background: #e7ffdb; color: #111; border-radius: 10px; overflow: hidden; max-width: 380px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .previa img { width: 100%; display: block; aspect-ratio: 1; object-fit: cover; background: #ddd; }
+  .previa pre { white-space: pre-wrap; word-break: break-word; font: 14.5px/1.4 system-ui, sans-serif; margin: 0; padding: 8px 10px 10px; }
+  .previa a { color: #027eb5; }
+  .horas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .horas span { font-size: 13px; padding: 4px 8px; border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
+  .horas span.ml { background: #fff3c4; color: #6b5300; } .horas span.sp { background: #ffe1d2; color: #8a3a12; }
+  @media (prefers-color-scheme: dark) { .horas span.ml { background: #3b3313; color: #f3d675; } .horas span.sp { background: #3d2316; color: #ffb48f; } }
+  .logs { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0d110f; color: #b9f3cf; border-radius: 10px; padding: 10px; height: 55vh; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #1d2420; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; max-width: 92vw; z-index: 9; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.mostrar { opacity: 1; }
+  .toast.erro { background: var(--vermelho); }
+  .grupos-achados button { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; padding: 10px; margin-top: 6px; border: 1px dashed var(--linha); border-radius: 10px; background: none; color: var(--txt); }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--verde); margin-top: 10px; }
+  details ol { padding-left: 20px; font-size: 14px; color: var(--sub); }
+  .senha { position: relative; } .senha button { position: absolute; right: 6px; top: 6px; bottom: 6px; border: 0; background: none; color: var(--verde); font: inherit; font-size: 13px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌱 PomarApp Robô <span class="ponto" id="ponto" title="WhatsApp"></span></h1>
+  <nav id="abas">
+    <button data-aba="inicio" class="ativo">Início</button>
+    <button data-aba="agenda">Agenda</button>
+    <button data-aba="produtos">Produtos</button>
+    <button data-aba="contas">Contas</button>
+    <button data-aba="mensagem">Mensagem</button>
+    <button data-aba="registro">Registro</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============================================================ INÍCIO -->
+<section id="inicio" class="ativo">
+  <div class="card" id="cardPareamento" style="display:none">
+    <h2>Conectar o WhatsApp do chip</h2>
+    <div id="pareamentoConteudo"></div>
+  </div>
+
+  <div class="card">
+    <div class="estado">
+      <div><span class="sub">Postagens</span><br><strong id="txtEstado">…</strong></div>
+      <button class="btn" id="btnPausar" style="width:auto;margin:0;padding:10px 18px">…</button>
+    </div>
+    <div id="alertas"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hoje</h2>
+    <div class="numeros">
+      <div><b id="nPosts">0</b><span class="sub">posts</span></div>
+      <div><b id="nMudas">0</b><span class="sub">mudas</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Próximos posts</h2>
+    <ul class="lista" id="proximos"></ul>
+  </div>
+
+  <div class="card">
+    <h2>Testar</h2>
+    <div class="linha2">
+      <select id="forcarLoja"><option value="">Loja do horário</option><option value="mercadolivre">Mercado Livre</option><option value="shopee">Shopee</option></select>
+      <select id="forcarTipo"><option value="">Tipo do horário</option><option value="muda">Muda</option><option value="outro">Outro produto</option></select>
+    </div>
+    <button class="btn" data-acao="previa">👀 Ver prévia (não envia nada)</button>
+    <button class="btn" data-acao="testar">🧪 Mandar teste no meu WhatsApp</button>
+    <button class="btn primario" data-acao="agora">🚀 Postar agora nos grupos</button>
+    <div class="previa" id="previa"><img id="previaImg" alt=""><pre id="previaTxt"></pre></div>
+  </div>
+
+  <div class="card">
+    <h2>Últimos posts</h2>
+    <ul class="lista" id="historico"></ul>
+  </div>
+</section>
+
+<!-- ============================================================ AGENDA -->
+<section id="agenda">
+  <div class="card">
+    <h2>Período de postagens</h2>
+    <div class="linha2">
+      <div><label for="cInicio">Começa às</label><input type="time" id="cInicio" data-c="agenda.inicio"></div>
+      <div><label for="cFim">Termina às</label><input type="time" id="cFim" data-c="agenda.fim"></div>
+    </div>
+    <label for="cIntervalo">Frequência</label>
+    <select id="cIntervalo" data-c="agenda.intervaloMinutos" data-tipo="num">
+      <option value="15">A cada 15 minutos</option>
+      <option value="20">A cada 20 minutos</option>
+      <option value="30">A cada 30 minutos</option>
+      <option value="45">A cada 45 minutos</option>
+      <option value="60">A cada 1 hora</option>
+      <option value="90">A cada 1h30</option>
+      <option value="120">A cada 2 horas</option>
+      <option value="180">A cada 3 horas</option>
+    </select>
+    <p class="sub" id="resumoHoras"></p>
+    <div class="horas" id="horas"></div>
+  </div>
+
+  <div class="card">
+    <h2>Dias</h2>
+    <div class="dias" id="dias"></div>
+  </div>
+
+  <div class="card">
+    <h2>Lojas</h2>
+    <label for="cOrdem">Ordem das lojas</label>
+    <select id="cOrdem">
+      <option value="mercadolivre,shopee">Alternar: Mercado Livre, Shopee, Mercado Livre…</option>
+      <option value="shopee,mercadolivre">Alternar: Shopee, Mercado Livre, Shopee…</option>
+      <option value="mercadolivre">Só Mercado Livre</option>
+      <option value="shopee">Só Shopee</option>
+    </select>
+    <label class="check"><input type="checkbox" data-c="agenda.seFalharUsarOutraPlataforma"> Se a loja do horário não tiver produto bom, postar da outra (em vez de pular)</label>
+  </div>
+
+  <div class="card">
+    <h2>Mudas</h2>
+    <label class="check"><input type="checkbox" data-c="mudas.intercalar"> Intercalar mudas (muda, outro, muda…): metade dos posts é muda</label>
+    <label class="check"><input type="checkbox" data-c="mudas.inverterACadaDia"> Trocar a loja das mudas a cada dia (as duas lojas postam mudas)</label>
+  </div>
+
+  <div class="card">
+    <h2>Entre um grupo e outro</h2>
+    <div class="linha2">
+      <div><label for="cGrMin">Esperar no mínimo (seg)</label><input type="number" id="cGrMin" min="5" inputmode="numeric"></div>
+      <div><label for="cGrMax">No máximo (seg)</label><input type="number" id="cGrMax" min="5" inputmode="numeric"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ PRODUTOS -->
+<section id="produtos">
+  <div class="card">
+    <h2>Filtros</h2>
+    <label for="cComissao">Comissão mínima (%)</label>
+    <input type="number" id="cComissao" data-c="comissaoMinima" data-tipo="num" step="0.5" inputmode="decimal">
+    <div class="linha2">
+      <div><label for="cPmin">Preço mínimo (R$)</label><input type="number" id="cPmin" data-c="precoMinimo" data-tipo="num" inputmode="decimal"></div>
+      <div><label for="cPmax">Preço máximo (R$)</label><input type="number" id="cPmax" data-c="precoMaximo" data-tipo="num" inputmode="decimal"></div>
+    </div>
+    <label for="cRepetir">Não repetir o mesmo produto por (dias)</label>
+    <input type="number" id="cRepetir" data-c="naoRepetirPorDias" data-tipo="num" inputmode="numeric">
+    <label for="cSimil">Barrar produto parecido no mesmo dia (outro vendedor ou outro link)</label>
+    <select id="cSimil" data-c="similaridadeTituloMesmoDia" data-tipo="num">
+      <option value="0.6">Rigoroso (barra mais)</option>
+      <option value="0.7">Normal</option>
+      <option value="0.8">Flexível (barra só quase idênticos)</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <h2>O que pesquisar</h2>
+    <label for="cMudas">Mudas <span class="ajuda">Uma busca por linha. O robô sorteia uma por post.</span></label>
+    <textarea id="cMudas" data-c="palavrasChave.mudas" data-tipo="linhas" rows="10"></textarea>
+    <label for="cOutros">Outros produtos de jardim</label>
+    <textarea id="cOutros" data-c="palavrasChave.outros" data-tipo="linhas" rows="8"></textarea>
+    <label for="cProib">Palavras proibidas <span class="ajuda">Se o título tiver alguma, o produto é descartado.</span></label>
+    <textarea id="cProib" data-c="palavrasProibidas" data-tipo="linhas" rows="4"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>Qualidade mínima</h2>
+    <div class="linha2">
+      <div><label for="cSnota">Shopee: nota</label><input type="number" id="cSnota" data-c="shopee.notaMinima" data-tipo="num" step="0.1"></div>
+      <div><label for="cSvend">Shopee: vendas</label><input type="number" id="cSvend" data-c="shopee.vendasMinimas" data-tipo="num"></div>
+      <div><label for="cMnota">ML: nota</label><input type="number" id="cMnota" data-c="mercadolivre.notaMinima" data-tipo="num" step="0.1"></div>
+      <div><label for="cMvend">ML: vendas</label><input type="number" id="cMvend" data-c="mercadolivre.vendasMinimas" data-tipo="num"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CONTAS -->
+<section id="contas">
+  <div class="card">
+    <h2>WhatsApp</h2>
+    <label for="cChip">Número do chip dos achadinhos <span class="ajuda">É quem posta nos grupos. Com DDD, ex.: 37 99821-0712</span></label>
+    <input type="tel" id="cChip" data-c="numeroWhatsApp" inputmode="tel">
+    <label for="cAdmin">Seu número pessoal <span class="ajuda">Recebe os testes e os avisos, e pode mandar comandos (!pausar, !status…)</span></label>
+    <input type="tel" id="cAdmin" inputmode="tel">
+    <label for="cGrupos">Grupos <span class="ajuda">Um por linha, igual ao nome no WhatsApp.</span></label>
+    <textarea id="cGrupos" data-c="grupos" data-tipo="linhas" rows="3"></textarea>
+    <button class="btn" id="btnVerGrupos">Ver os grupos do chip</button>
+    <div class="grupos-achados" id="gruposAchados"></div>
+  </div>
+
+  <div class="card">
+    <h2>Shopee</h2>
+    <label for="cAppId">AppID</label>
+    <input id="cAppId" data-c="shopee.appId" autocomplete="off" inputmode="numeric">
+    <label for="cSecret">Secret</label>
+    <div class="senha"><input type="password" id="cSecret" data-c="shopee.secret" autocomplete="off"><button type="button" data-mostrar="cSecret">mostrar</button></div>
+    <details>
+      <summary>Onde pego isso?</summary>
+      <ol>
+        <li>No navegador, entre em <b>affiliate.shopee.com.br</b> com a conta de afiliado.</li>
+        <li>No menu, procure <b>Open API</b> (às vezes fica em "Ferramentas" ou no rodapé, ou acesse affiliate.shopee.com.br/open_api).</li>
+        <li>Toque em <b>solicitar acesso</b> e aguarde a liberação (pode levar alguns dias).</li>
+        <li>Liberado, aparecem o <b>AppID</b> e o <b>Secret</b>. Copie os dois aqui.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Mercado Livre</h2>
+    <label for="cMlLink">Um link de afiliado seu <span class="ajuda">Qualquer link gerado no painel de afiliados (meli.la/...). O robô tira dele a sua etiqueta.</span></label>
+    <input id="cMlLink" data-c="mercadolivre.linkAfiliadoExemplo" inputmode="url">
+    <label for="cMlCom">Comissão da categoria "Jardim e Ar Livre" (%) <span class="ajuda">Veja no painel de afiliados do ML. Mudas, vasos e adubos ficam nessa categoria.</span></label>
+    <input type="number" id="cMlCom" step="0.5" inputmode="decimal">
+    <label for="cMlCookie">Cookie de sessão (para link curto meli.la) <span class="ajuda">Opcional. Sem ele os links saem longos (também comissionam).</span></label>
+    <textarea id="cMlCookie" data-c="mercadolivre.cookieSessao" rows="3" autocomplete="off" spellcheck="false"></textarea>
+    <details>
+      <summary>Como pego o cookie? (no computador, 2 minutos)</summary>
+      <ol>
+        <li>No <b>Chrome do computador</b>, entre no Mercado Livre logado e abra <b>mercadolivre.com.br/afiliados</b>.</li>
+        <li>Aperte <b>F12</b> e clique na aba <b>Network</b> (Rede).</li>
+        <li>Aperte <b>F5</b> para recarregar. Clique na <b>primeira linha</b> da lista.</li>
+        <li>Em <b>Headers → Request Headers</b>, ache a linha <b>cookie:</b>, clique com o botão direito no valor e escolha <b>Copy value</b>.</li>
+        <li>Mande o texto copiado no WhatsApp para você mesmo, copie no celular e cole aqui.</li>
+        <li>Quando o cookie vencer, o robô te avisa no WhatsApp e volta a usar o link longo até você colar um novo.</li>
+      </ol>
+    </details>
+    <label for="cMlTag">Etiqueta (opcional) <span class="ajuda">Nome da etiqueta do painel de afiliados. Em branco, usa a do link acima.</span></label>
+    <input id="cMlTag" data-c="mercadolivre.etiqueta" autocomplete="off">
+  </div>
+</section>
+
+<!-- ============================================================ MENSAGEM -->
+<section id="mensagem">
+  <div class="card">
+    <h2>Texto do post</h2>
+    <label for="cCab">Primeira linha</label>
+    <input id="cCab" data-c="mensagem.cabecalho">
+    <label for="cAss">Última linha (assinatura)</label>
+    <input id="cAss" data-c="mensagem.assinatura">
+    <p class="sub">O preço antigo sai <s>riscado</s> e o preço atual em <b>negrito</b>, com a % de desconto.</p>
+    <button class="btn" data-acao="previa">👀 Ver prévia com um produto de verdade</button>
+    <div class="previa" id="previa2"><img id="previaImg2" alt=""><pre id="previaTxt2"></pre></div>
+  </div>
+</section>
+
+<!-- ============================================================ REGISTRO -->
+<section id="registro">
+  <div class="card">
+    <h2>O que o robô está fazendo</h2>
+    <div class="logs" id="logs"></div>
+  </div>
+  <div class="card">
+    <h2>Manutenção</h2>
+    <button class="btn" data-acao="atualizar">⬇️ Atualizar robô (baixar versão nova)</button>
+    <button class="btn" data-acao="reconectar">🔄 Reconectar WhatsApp</button>
+    <button class="btn perigo" data-acao="novoCodigo">Desconectar e parear de novo</button>
+  </div>
+</section>
+</main>
+
+<div class="salvar" id="barraSalvar"><button class="btn primario" id="btnSalvar">💾 Salvar alterações</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s)
+const $$ = (s) => [...document.querySelectorAll(s)]
+let config = null
+let alterado = false
+const DIAS = [['dom','D'],['seg','S'],['ter','T'],['qua','Q'],['qui','Q'],['sex','S'],['sab','S']]
+const LOJA = { mercadolivre: 'Mercado Livre', shopee: 'Shopee' }
+
+function toast(msg, erro) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast mostrar' + (erro ? ' erro' : '')
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', erro ? 6000 : 3500)
+}
+async function chamar(url, corpo) {
+  const r = await fetch(url, corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : {})
+  const j = await r.json()
+  if (!r.ok || j.erro) throw new Error(j.erro || 'Erro ' + r.status)
+  return j
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const zap = (s) => esc(s).replace(/~([^~\n]+)~/g, '<s>$1</s>').replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g, '$1<i>$2</i>').replace(/(https?:\/\/\S+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+
+// ---------------------------------------------------------------- abas
+$('#abas').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  $$('#abas button').forEach((x) => x.classList.toggle('ativo', x === b))
+  $$('main section').forEach((s) => s.classList.toggle('ativo', s.id === b.dataset.aba))
+  window.scrollTo(0, 0)
+  if (b.dataset.aba === 'registro') atualizarResumo()
+})
+
+// ---------------------------------------------------------------- config <-> formulário
+const pegar = (o, c) => c.split('.').reduce((a, k) => a?.[k], o)
+function por(o, c, v) { const ks = c.split('.'); const u = ks.pop(); let a = o; for (const k of ks) a = a[k] ??= {}; a[u] = v }
+const soNum = (s) => String(s || '').replace(/\D/g, '')
+function formatarTel(n) {
+  n = soNum(n).replace(/^55/, '')
+  if (n.length === 11) return `(${n.slice(0,2)}) ${n.slice(2,7)}-${n.slice(7)}`
+  if (n.length === 10) return `(${n.slice(0,2)}) ${n.slice(2,6)}-${n.slice(6)}`
+  return n
+}
+const telParaConfig = (s) => { const n = soNum(s); return n ? (n.startsWith('55') && n.length >= 12 ? n : '55' + n) : '' }
+
+function preencher() {
+  for (const el of $$('[data-c]')) {
+    const v = pegar(config, el.dataset.c)
+    if (el.type === 'checkbox') el.checked = v !== false && v != null ? !!v : false
+    else if (el.dataset.tipo === 'linhas') el.value = (v || []).join('\n')
+    else el.value = v ?? ''
+  }
+  $('#cChip').value = formatarTel(config.numeroWhatsApp)
+  $('#cAdmin').value = formatarTel((config.administradores || [])[0])
+  $('#cOrdem').value = (config.agenda?.ordemPlataformas || ['mercadolivre', 'shopee']).join(',')
+  const [gmin, gmax] = config.intervaloEntreGruposSegundos || [20, 45]
+  $('#cGrMin').value = gmin; $('#cGrMax').value = gmax
+  $('#cMlCom').value = config.mercadolivre?.comissaoPorCategoria?.MLB1621 ?? ''
+  if (!$('#cIntervalo').querySelector(`option[value="${config.agenda?.intervaloMinutos}"]`) && config.agenda?.intervaloMinutos) {
+    $('#cIntervalo').add(new Option(`A cada ${config.agenda.intervaloMinutos} minutos`, config.agenda.intervaloMinutos))
+    $('#cIntervalo').value = config.agenda.intervaloMinutos
+  }
+  const dias = config.diasDaSemana || DIAS.map((d) => d[0])
+  $('#dias').innerHTML = DIAS.map(([d, l]) => `<label title="${d}"><input type="checkbox" value="${d}" ${dias.includes(d) ? 'checked' : ''}>${l}</label>`).join('')
+  desenharHoras()
+  marcar(false)
+}
+
+function coletar() {
+  const c = structuredClone(config)
+  for (const el of $$('[data-c]')) {
+    let v
+    if (el.type === 'checkbox') v = el.checked
+    else if (el.dataset.tipo === 'linhas') v = el.value.split('\n').map((x) => x.trim()).filter(Boolean)
+    else if (el.dataset.tipo === 'num') v = el.value === '' ? null : Number(el.value)
+    else v = el.value.trim()
+    por(c, el.dataset.c, v)
+  }
+  c.numeroWhatsApp = telParaConfig($('#cChip').value)
+  c.administradores = $('#cAdmin').value.trim() ? [telParaConfig($('#cAdmin').value)] : []
+  por(c, 'agenda.ordemPlataformas', $('#cOrdem').value.split(','))
+  c.intervaloEntreGruposSegundos = [Number($('#cGrMin').value) || 20, Math.max(Number($('#cGrMax').value) || 45, Number($('#cGrMin').value) || 20)]
+  por(c, 'mercadolivre.comissaoPorCategoria.MLB1621', $('#cMlCom').value === '' ? null : Number($('#cMlCom').value))
+  c.diasDaSemana = $$('#dias input:checked').map((i) => i.value)
+  return c
+}
+
+function marcar(v) { alterado = v; $('#barraSalvar').classList.toggle('mostrar', v) }
+document.addEventListener('input', (e) => {
+  if (e.target.closest('#inicio') || !e.target.closest('section')) return
+  marcar(true)
+  if (e.target.closest('#agenda')) desenharHoras()
+})
+document.addEventListener('change', (e) => { if (e.target.closest('#dias')) marcar(true) })
+
+function desenharHoras() {
+  const ini = $('#cInicio').value || '08:00', fim = $('#cFim').value || '21:00', passo = Number($('#cIntervalo').value) || 60
+  const m = (h) => +h.slice(0, 2) * 60 + +h.slice(3)
+  const ordem = $('#cOrdem').value.split(',')
+  const lista = []
+  for (let x = m(ini); x <= m(fim) && lista.length < 200; x += passo) lista.push(`${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`)
+  $('#resumoHoras').textContent = lista.length ? `${lista.length} posts por dia, em cada grupo. Amarelo = Mercado Livre, laranja = Shopee.` : 'O fim precisa ser depois do início.'
+  $('#horas').innerHTML = lista.map((h, i) => `<span class="${ordem[i % ordem.length] === 'shopee' ? 'sp' : 'ml'}">${h}</span>`).join('')
+}
+$('#cOrdem').addEventListener('change', desenharHoras)
+
+$('#btnSalvar').addEventListener('click', async () => {
+  const b = $('#btnSalvar'); b.disabled = true
+  try {
+    const nova = coletar()
+    await chamar('/api/config', nova)
+    config = nova
+    marcar(false)
+    toast('✅ Salvo! Já está valendo.')
+    atualizarResumo()
+  } catch (e) { toast('❌ ' + e.message, true) } finally { b.disabled = false }
+})
+
+$$('[data-mostrar]').forEach((b) => b.addEventListener('click', () => {
+  const i = document.getElementById(b.dataset.mostrar); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'mostrar' : 'esconder'
+}))
+
+$('#btnVerGrupos').addEventListener('click', async () => {
+  try {
+    const { grupos } = await chamar('/api/acao', { acao: 'grupos' })
+    $('#gruposAchados').innerHTML = '<p class="sub">Toque para adicionar:</p>' + grupos.map((g) => `<button type="button">${esc(g)}</button>`).join('')
+  } catch (e) { toast('❌ ' + e.message, true) }
+})
+$('#gruposAchados').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  const ta = $('#cGrupos'); const atuais = ta.value.split('\n').map((x) => x.trim()).filter(Boolean)
+  if (!atuais.includes(b.textContent)) { atuais.push(b.textContent); ta.value = atuais.join('\n'); marcar(true) }
+})
+
+// ---------------------------------------------------------------- ações
+const CONFIRMAR = {
+  agora: 'Postar um produto AGORA nos grupos?',
+  novoCodigo: 'Isso desconecta o WhatsApp do chip e gera um código novo. Continuar?',
+  atualizar: 'Baixar a versão nova do robô e reiniciar?',
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-acao]'); if (!b) return
+  const acao = b.dataset.acao
+  if (CONFIRMAR[acao] && !confirm(CONFIRMAR[acao])) return
+  if (alterado && ['previa', 'testar', 'agora'].includes(acao)) return toast('Salve as alterações antes de testar.', true)
+  const original = b.textContent; b.disabled = true; b.textContent = '⏳ Aguarde…'
+  try {
+    const r = await chamar('/api/acao', { acao, plataforma: $('#forcarLoja').value, tipo: $('#forcarTipo').value })
+    if (acao === 'previa') mostrarPrevia(r, b.closest('section').id === 'mensagem' ? '2' : '')
+    else toast(r.msg || '✅ Feito')
+    atualizarResumo()
+  } catch (err) { toast('❌ ' + err.message, true) } finally { b.disabled = false; b.textContent = original }
+})
+
+function mostrarPrevia({ produto, texto }, sufixo) {
+  $('#previa' + sufixo).style.display = 'block'
+  $('#previaImg' + sufixo).src = produto.imagem || ''
+  $('#previaTxt' + sufixo).innerHTML = zap(texto) + `\n\n<span style="color:#777;font-size:12px">${esc(LOJA[produto.plataforma])} · ${produto.tipo} · comissão ${produto.comissao}% · ${produto.vendidos} vendidos</span>`
+}
+
+$('#btnPausar').addEventListener('click', async () => {
+  try { await chamar('/api/acao', { acao: $('#btnPausar').dataset.pausado === '1' ? 'voltar' : 'pausar' }); atualizarResumo() } catch (e) { toast('❌ ' + e.message, true) }
+})
+
+// ---------------------------------------------------------------- resumo (atualiza sozinho)
+async function atualizarResumo() {
+  let r
+  try { r = await chamar('/api/resumo') } catch { $('#ponto').className = 'ponto'; $('#txtEstado').textContent = 'Robô desligado'; return }
+  $('#ponto').className = 'ponto' + (r.conectado ? ' on' : '')
+  $('#txtEstado').innerHTML = r.pausado ? '⏸️ Pausadas' : (r.conectado ? '▶️ Ativas' : '⚠️ Sem WhatsApp')
+  $('#btnPausar').textContent = r.pausado ? '▶️ Retomar' : '⏸️ Pausar'
+  $('#btnPausar').dataset.pausado = r.pausado ? '1' : '0'
+  $('#alertas').innerHTML = r.alertas.map((a) => `<div class="alerta">${esc(a)}</div>`).join('') +
+    (r.conectado && r.grupos.length < r.gruposConfigurados.length ? `<div class="alerta">Achei ${r.grupos.length} de ${r.gruposConfigurados.length} grupos no WhatsApp do chip. Confira os nomes em Contas.</div>` : '')
+  $('#nPosts').textContent = r.hoje.posts
+  $('#nMudas').textContent = r.hoje.mudas
+  $('#proximos').innerHTML = r.proximos.map((p) => `<li><span class="h">${esc(p.rotulo)}</span><span>${esc(LOJA[p.plataforma] || '?')} · ${p.tipo === 'muda' ? '🌱 muda' : '🧰 outro'}</span></li>`).join('') || '<li class="sub">Nenhum horário configurado</li>'
+  $('#historico').innerHTML = r.historico.map((h) => `<li><span class="h">${new Date(h.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><span>${h.tipo === 'muda' ? '🌱' : '🧰'} ${esc(h.titulo.slice(0, 60))} <span class="sub">· ${esc(LOJA[h.plataforma])}</span></span></li>`).join('') || '<li class="sub">Nenhum post ainda</li>'
+
+  const cp = $('#cardPareamento')
+  if (r.conectado) cp.style.display = 'none'
+  else {
+    cp.style.display = 'block'
+    $('#pareamentoConteudo').innerHTML = !r.numeroChip
+      ? '<p>Primeiro, coloque o <b>número do chip</b> em <b>Contas</b> e salve.</p>'
+      : r.codigoPareamento
+        ? `<p>No celular do chip, abra o WhatsApp → <b>⋮</b> → <b>Dispositivos conectados</b> → <b>Conectar dispositivo</b> → <b>Conectar com número de telefone</b> e digite:</p>
+           <div class="codigo">${esc(r.codigoPareamento)}</div>
+           <p class="sub">O código vence em poucos minutos. Se não der certo, gere outro.</p>
+           <button class="btn" data-acao="novoCodigo">Gerar outro código</button>`
+        : `<p>⏳ Conectando ao WhatsApp do <b>${esc(formatarTel(r.numeroChip))}</b>…</p><p class="sub">Se demorar mais de 1 minuto, gere um código.</p><button class="btn" data-acao="novoCodigo">Gerar código de conexão</button>`
+  }
+  const lg = $('#logs'); const noFim = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30
+  lg.textContent = r.logs.join('\n'); if (noFim) lg.scrollTop = lg.scrollHeight
+}
+
+window.addEventListener('beforeunload', (e) => { if (alterado) { e.preventDefault(); e.returnValue = '' } })
+
+;(async () => {
+  try { config = await chamar('/api/config'); preencher() } catch (e) { toast('Não consegui ler as configurações: ' + e.message, true) }
+  const abaInicial = location.hash.slice(1)
+  if (abaInicial) document.querySelector(`#abas [data-aba="${abaInicial}"]`)?.click()
+  atualizarResumo()
+  setInterval(atualizarResumo, 4000)
+})()
+</script>
+</body>
+</html>
