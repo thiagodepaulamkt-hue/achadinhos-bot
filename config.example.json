@@ -75,7 +75,11 @@
       "muda de antúrio",
       "muda de costela de adao",
       "muda de bonsai",
-      "muda de pimenta"
+      "muda de pimenta",
+      "orquidea cattleya adulta",
+      "kit suculentas naturais",
+      "mini suculentas naturais",
+      "tuia holandesa"
     ],
     "outros": [
       "vaso para orquidea",
@@ -125,7 +129,8 @@
     "appId": "",
     "secret": "",
     "notaMinima": 4.5,
-    "vendasMinimas": 20
+    "vendasMinimas": 20,
+    "comissaoMinimaMudas": 3
   },
   "mercadolivre": {
     "linkAfiliadoExemplo": "https://meli.la/1FMxVsT",

@@ -12,7 +12,9 @@ const SINAL_MUDA = /\b(mudas?|enxertad[ao]s?|orquideas?|rosas? do deserto|bonsai
 const NAO_MUDA = /\b(vasos?|cachepots?|substratos?|adubos?|fertilizantes?|suportes?|sementes?|artificia(l|is)|enfeites?|quadros?|adesivos?|tesouras?|regador(es)?|livros?|vitaminas?|estampas?|capas?|luminarias?|bandejas?|tubetes?|sacos?|sacolas?|plasticos?|embalage(m|ns)|etiquetas?|placas?|kit ferramentas?|bebedouros?|irrigadores?|gotejadores?|pratos?|ancinhos?|enxadas?|telas?|sombrites?|estufas?)\b/
 export const ehMuda = (titulo) => {
   const t = normalizar(titulo)
-  return SINAL_MUDA.test(t) && !NAO_MUDA.test(t) && !/sement|\bseeds?\b|\bsem\. /.test(t) // pega "sement." abreviado
+  return SINAL_MUDA.test(t) && !NAO_MUDA.test(t) && !/sement|\bseeds?\b|\bsem\. /.test(t) && // pega "sement." abreviado
+    !/\bmuda(m)? (de )?cor|\bmuda(m)? de (temperatura|tom|forma)|\b(squishy|fidget|toys?|sensorial|anti.?stress|caneca|copo|garrafa|camiseta|esmalte|batom|pelucia|led|lampada)\b/.test(t) && // "muda" do verbo mudar
+    !/\b(fibras?|musgos?|esfagno|sphagnum|frisador(es)?|eva|gel|hidrogel|hidrosilo|arranhador(es)?|gatos?|cachorros?|pets?|formato|moldes?|forminhas?|artesanato|coco|cascas?|pedras?|cascalhos?|argila|carvao|xaxim|casca de pinus|perlita|vermiculita|enraizador|hormonio|clips?|presilhas?|grampos?|amarrilhos?|arames?|cordas?|pulverizador(es)?|kit cultivo|decorac(ao|oes)|decorativ[ao]s?|chaveiros?|bijuterias?|brincos?|colares?|pingentes?|tecidos?|toalhas?|almofadas?|papel|quadros?|pinturas?|imas?)\b/.test(t) // acessórios que citam a planta
 }
 
 // O título precisa ter pelo menos uma palavra importante da busca (evita "brinquedo" na busca "regador").
@@ -24,8 +26,10 @@ export function temAVerComBusca(titulo, palavra) {
 }
 export function motivoRecusa(p, cfg, tipo, palavra) {
   // ML não informa comissão por produto: sem a % da categoria, passa direto. Shopee informa e é checada.
+  // Mudas de verdade na Shopee pagam ~3%: elas têm um mínimo próprio (usado quando o ML está barrado).
+  const minimo = tipo === 'muda' && p.plataforma === 'shopee' && cfg.shopee.comissaoMinimaMudas != null ? Number(cfg.shopee.comissaoMinimaMudas) : cfg.comissaoMinima
   if (p.comissao == null) { if (p.plataforma !== 'mercadolivre') return 'comissão não informada' }
-  else if (p.comissao < cfg.comissaoMinima) return `comissão ${p.comissao}% < ${cfg.comissaoMinima}%`
+  else if (p.comissao < minimo) return `comissão ${p.comissao}% < ${minimo}%`
   if (cfg.precoMinimo && p.preco < cfg.precoMinimo) return 'preço abaixo do mínimo'
   if (cfg.precoMaximo && p.preco > cfg.precoMaximo) return 'preço acima do máximo'
   const t = normalizar(p.titulo)

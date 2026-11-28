@@ -49,7 +49,9 @@ export function normalizar(bruta) {
   cfg.precoMaximo = Number(cfg.precoMaximo) || 0
   cfg.naoRepetirPorDias = Number(cfg.naoRepetirPorDias ?? 15)
   cfg.similaridadeTituloMesmoDia = Number(cfg.similaridadeTituloMesmoDia ?? 0.7)
-  cfg.palavrasProibidas ||= []
+  // Proibidas que sempre valem (mesmo em config antigo do celular), somadas às do painel.
+  const PROIBIDAS_PADRAO = ['artificial', 'brinquedo', 'infantil', 'fidget', 'squishy', 'confeitaria', 'bolo']
+  cfg.palavrasProibidas = [...new Set([...(cfg.palavrasProibidas || []), ...PROIBIDAS_PADRAO])]
   cfg.mudas ||= {}
   cfg.mudas.intercalar ??= true
   cfg.mudas.inverterACadaDia ??= true
@@ -62,6 +64,7 @@ export function normalizar(bruta) {
   cfg.mensagem.cabecalho ??= '🔥 ACHADO DO DIA'
   cfg.mensagem.assinatura ??= ''
   cfg.shopee ||= {}
+  cfg.shopee.comissaoMinimaMudas ??= 3 // mudas de verdade na Shopee pagam ~3%
   cfg.mercadolivre ||= {}
   cfg.mercadolivre.comissaoPorCategoria ||= {}
   return cfg
