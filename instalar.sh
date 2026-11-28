@@ -6,7 +6,7 @@ REPO="https://github.com/thiagodepaulamkt-hue/achadinhos-bot.git"
 PASTA="$HOME/achadinhos-bot"
 
 echo "🌱 Instalando o robô PomarApp..."
-yes | pkg update -y >/dev/null 2>&1 || true
+yes | pkg upgrade -y -o Dpkg::Options::="--force-confnew" || true
 pkg install -y -o Dpkg::Options::="--force-confnew" nodejs-lts git curl termux-tools
 
 if [ -d "$PASTA/.git" ]; then

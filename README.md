@@ -16,7 +16,7 @@ Posta sozinho nos grupos de WhatsApp ofertas de **mudas, plantas e jardinagem** 
    (não use a versão da Play Store, ela está desatualizada e não funciona)
 2. Abra o Termux, cole este comando e aperte Enter:
    ```bash
-   pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/thiagodepaulamkt-hue/achadinhos-bot/main/instalar.sh | bash
+   yes | pkg upgrade && curl -fsSL https://raw.githubusercontent.com/thiagodepaulamkt-hue/achadinhos-bot/main/instalar.sh | bash
    ```
    Leva uns 5 minutos. Se aparecer alguma pergunta, aperte Enter.
 3. No fim, o **painel abre sozinho no navegador** (endereço: `http://localhost:8080`).
