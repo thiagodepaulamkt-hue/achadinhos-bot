@@ -172,6 +172,7 @@ export async function buscarMercadoLivre(cfg, palavra) {
     signal: AbortSignal.timeout(25000),
   })
   if (!resp.ok) throw new Error(`Mercado Livre respondeu ${resp.status} na busca "${palavra}"`)
+  if (/account-verification|negative_traffic/.test(resp.url)) throw new Error("Mercado Livre pediu verificação (bloqueio de acesso automático): busca do ML pausada")
   const html = await resp.text()
   const cards = extrairPolycards(html)
   if (!cards.length) throw new Error(`Mercado Livre: nenhum produto lido na busca "${palavra}" (a página pode ter mudado)`)

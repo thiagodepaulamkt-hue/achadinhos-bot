@@ -43,7 +43,7 @@ async function buscar(plataforma, cfg, palavra) {
   throw new Error('plataforma desconhecida: ' + plataforma)
 }
 
-const ERRO_FATAL = /config\.json|matt_word|error \[100\d\d\]/ // credencial faltando: não insiste na plataforma
+const ERRO_FATAL = /config\.json|matt_word|error \[100\d\d\]|pediu verificação/ // credencial faltando ou bloqueio: não insiste na plataforma
 
 async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
   const lista = cfg.palavrasChave[tipo === 'muda' ? 'mudas' : 'outros']
@@ -56,7 +56,10 @@ async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
       produtos = await buscar(plataforma, cfg, palavra)
     } catch (e) {
       log(`   ⚠️  ${e.message}`)
-      if (ERRO_FATAL.test(e.message)) return { erro: e.message }
+      if (ERRO_FATAL.test(e.message)) {
+        if (/pediu verificação/.test(e.message)) avisar?.("ml-bloqueado", "⚠️ O Mercado Livre está pedindo verificação e bloqueou a busca automática de produtos. Enquanto isso, os horários do ML usam a Shopee. Me avise se continuar por mais de 1 dia.")
+        return { erro: e.message }
+      }
       continue
     }
     const aprovados = produtos.filter((x) => !motivoRecusa(x, cfg, tipo))
