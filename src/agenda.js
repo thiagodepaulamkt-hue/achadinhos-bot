@@ -19,8 +19,19 @@ export function planoDoHorario(cfg, hora, data) {
   const i = cfg.horarios.indexOf(hora)
   const ordem = cfg.agenda.ordemPlataformas
   const plataforma = i >= 0 ? ordem[i % ordem.length] : null
-  if (!cfg.mudas?.intercalar || i < 0) return { plataforma, tipo: null }
+  if (i < 0) return { plataforma, tipo: null }
   const numDia = Math.floor(Date.parse(`${data}T12:00:00Z`) / DIA_MS)
+
+  // Modo "mercadolivre": Shopee sempre outros; nos horários do ML, X% são mudas e o resto outros.
+  // O horário do "outro" no ML muda a cada dia, pra não cair sempre na mesma hora.
+  if (cfg.mudas?.modo === 'mercadolivre') {
+    if (plataforma !== 'mercadolivre') return { plataforma, tipo: 'outro' }
+    const p = Math.min(1, Math.max(0, Number(cfg.mudas.proporcaoML ?? 0.75)))
+    const j = cfg.horarios.slice(0, i + 1).filter((_, k) => ordem[k % ordem.length] === 'mercadolivre').length - 1 + numDia
+    return { plataforma, tipo: Math.ceil((j + 1) * p) > Math.ceil(j * p) ? 'muda' : 'outro' }
+  }
+
+  if (!cfg.mudas?.intercalar) return { plataforma, tipo: null }
   const invertido = cfg.mudas.inverterACadaDia && numDia % 2 === 1
   const total = cfg.horarios.length
   let muda = invertido ? i % 2 === 1 : i % 2 === 0

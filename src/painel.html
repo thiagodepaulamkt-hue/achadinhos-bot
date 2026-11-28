@@ -188,8 +188,24 @@
 
   <div class="card">
     <h2>Mudas</h2>
-    <label class="check"><input type="checkbox" data-c="mudas.intercalar"> Intercalar mudas (muda, outro, muda…): metade dos posts é muda</label>
-    <label class="check"><input type="checkbox" data-c="mudas.inverterACadaDia"> Trocar a loja das mudas a cada dia (as duas lojas postam mudas)</label>
+    <label for="cModoMudas">Onde vão as mudas</label>
+    <select id="cModoMudas" data-c="mudas.modo">
+      <option value="mercadolivre">Só no Mercado Livre (Shopee sempre outros produtos)</option>
+      <option value="intercalar">Intercalar nas duas lojas</option>
+    </select>
+    <div id="blocoPropML">
+      <label for="cPropML">Nos horários do Mercado Livre</label>
+      <select id="cPropML" data-c="mudas.proporcaoML" data-tipo="num">
+        <option value="1">Só mudas</option>
+        <option value="0.75">3 mudas a cada 4 posts</option>
+        <option value="0.67">2 mudas a cada 3 posts</option>
+        <option value="0.5">Metade mudas, metade outros</option>
+      </select>
+    </div>
+    <div id="blocoIntercalar">
+      <label class="check"><input type="checkbox" data-c="mudas.intercalar"> Intercalar mudas (muda, outro, muda…)</label>
+      <label class="check"><input type="checkbox" data-c="mudas.inverterACadaDia"> Trocar a loja das mudas a cada dia</label>
+    </div>
   </div>
 
   <div class="card">
@@ -422,6 +438,9 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => { if (e.target.closest('#dias')) marcar(true) })
 
 function desenharHoras() {
+  const modoML = $('#cModoMudas').value === 'mercadolivre'
+  $('#blocoPropML').style.display = modoML ? '' : 'none'
+  $('#blocoIntercalar').style.display = modoML ? 'none' : ''
   const ini = $('#cInicio').value || '08:00', fim = $('#cFim').value || '21:00', passo = Number($('#cIntervalo').value) || 60
   const m = (h) => +h.slice(0, 2) * 60 + +h.slice(3)
   const ordem = $('#cOrdem').value.split(',')
@@ -431,6 +450,7 @@ function desenharHoras() {
   $('#horas').innerHTML = lista.map((h, i) => `<span class="${ordem[i % ordem.length] === 'shopee' ? 'sp' : 'ml'}">${h}</span>`).join('')
 }
 $('#cOrdem').addEventListener('change', desenharHoras)
+$('#cModoMudas').addEventListener('change', desenharHoras)
 
 $('#btnSalvar').addEventListener('click', async () => {
   const b = $('#btnSalvar'); b.disabled = true

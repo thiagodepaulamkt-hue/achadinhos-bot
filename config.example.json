@@ -37,6 +37,8 @@
   "naoRepetirPorDias": 15,
   "similaridadeTituloMesmoDia": 0.7,
   "mudas": {
+    "modo": "mercadolivre",
+    "proporcaoML": 0.75,
     "intercalar": true,
     "inverterACadaDia": true
   },
@@ -107,7 +109,17 @@
     "falsa",
     "plastico decorativo",
     "replica",
-    "permanente"
+    "permanente",
+    "brinquedo",
+    "infantil",
+    "crianca",
+    "praia",
+    "boneca",
+    "fantasia",
+    "fake",
+    "bolo",
+    "confeitaria",
+    "massa de bolo"
   ],
   "shopee": {
     "appId": "",

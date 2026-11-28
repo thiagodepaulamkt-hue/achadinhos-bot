@@ -4,7 +4,20 @@ import crypto from 'node:crypto'
 
 const ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql'
 
-async function consultar(cfg, query) {
+// "System Error" (10000) é instabilidade/limite da Shopee: espera e tenta de novo, sem desistir da loja.
+async function consultar(cfg, query, tentativa = 1) {
+  try {
+    return await consultarUmaVez(cfg, query)
+  } catch (e) {
+    if (tentativa < 3 && /error \[10000\]|System Error|fetch failed|timeout/i.test(e.message)) {
+      await new Promise((r) => setTimeout(r, 4000 * tentativa))
+      return consultar(cfg, query, tentativa + 1)
+    }
+    throw e
+  }
+}
+
+async function consultarUmaVez(cfg, query) {
   const { appId, secret } = cfg.shopee
   if (!appId || !secret) throw new Error('Shopee sem appId/secret no config.json')
   const corpo = JSON.stringify({ query })

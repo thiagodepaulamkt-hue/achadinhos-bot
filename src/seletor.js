@@ -12,10 +12,17 @@ const SINAL_MUDA = /\b(mudas?|enxertad[ao]s?|orquideas?|rosas? do deserto|bonsai
 const NAO_MUDA = /\b(vasos?|cachepots?|substratos?|adubos?|fertilizantes?|suportes?|sementes?|artificia(l|is)|enfeites?|quadros?|adesivos?|tesouras?|regador(es)?|livros?|vitaminas?|estampas?|capas?|luminarias?|bandejas?|tubetes?|sacos?|sacolas?|plasticos?|embalage(m|ns)|etiquetas?|placas?|kit ferramentas?|bebedouros?|irrigadores?|gotejadores?|pratos?|ancinhos?|enxadas?|telas?|sombrites?|estufas?)\b/
 export const ehMuda = (titulo) => {
   const t = normalizar(titulo)
-  return SINAL_MUDA.test(t) && !NAO_MUDA.test(t)
+  return SINAL_MUDA.test(t) && !NAO_MUDA.test(t) && !/sement|\bseeds?\b|\bsem\. /.test(t) // pega "sement." abreviado
 }
 
-export function motivoRecusa(p, cfg, tipo) {
+// O título precisa ter pelo menos uma palavra importante da busca (evita "brinquedo" na busca "regador").
+const raiz = (w) => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w)
+export function temAVerComBusca(titulo, palavra) {
+  const t = normalizar(titulo)
+  const chaves = normalizar(palavra).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['para', 'muda', 'mudas', 'plantas', 'planta', 'jardim', 'kit'].includes(w)).map(raiz)
+  return !chaves.length || chaves.some((w) => t.includes(w))
+}
+export function motivoRecusa(p, cfg, tipo, palavra) {
   if (p.comissao == null) return 'comissão da categoria não informada'
   if (p.comissao < cfg.comissaoMinima) return `comissão ${p.comissao}% < ${cfg.comissaoMinima}%`
   if (cfg.precoMinimo && p.preco < cfg.precoMinimo) return 'preço abaixo do mínimo'
@@ -25,6 +32,7 @@ export function motivoRecusa(p, cfg, tipo) {
   if (proibida) return `palavra proibida "${proibida}"`
   if (tipo === 'muda' && !ehMuda(p.titulo)) return 'não é muda'
   if (tipo === 'outro' && ehMuda(p.titulo)) return 'é muda (horário de outros produtos)'
+  if (palavra && !temAVerComBusca(p.titulo, palavra)) return 'não tem a ver com a busca'
   const regras = cfg[p.plataforma] || {}
   if (regras.vendasMinimas && p.vendidos < regras.vendasMinimas) return 'poucas vendas'
   if (regras.notaMinima && p.nota != null && p.nota < regras.notaMinima) return 'nota baixa'
@@ -43,7 +51,7 @@ async function buscar(plataforma, cfg, palavra) {
   throw new Error('plataforma desconhecida: ' + plataforma)
 }
 
-const ERRO_FATAL = /config\.json|matt_word|error \[100\d\d\]|pediu verificação/ // credencial faltando ou bloqueio: não insiste na plataforma
+const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação/ // credencial faltando ou bloqueio: não insiste na plataforma
 
 async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
   const lista = cfg.palavrasChave[tipo === 'muda' ? 'mudas' : 'outros']
@@ -62,7 +70,7 @@ async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
       }
       continue
     }
-    const aprovados = produtos.filter((x) => !motivoRecusa(x, cfg, tipo))
+    const aprovados = produtos.filter((x) => !motivoRecusa(x, cfg, tipo, palavra))
     log(`   🔎 ${plataforma} [${tipo}] "${palavra}": ${produtos.length} achados, ${aprovados.length} aprovados`)
     if (!aprovados.length) continue
     aprovados.sort((a, b) => pontuar(b) - pontuar(a))
