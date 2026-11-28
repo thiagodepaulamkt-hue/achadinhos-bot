@@ -23,8 +23,9 @@ export function temAVerComBusca(titulo, palavra) {
   return !chaves.length || chaves.some((w) => t.includes(w))
 }
 export function motivoRecusa(p, cfg, tipo, palavra) {
-  if (p.comissao == null) return 'comissão da categoria não informada'
-  if (p.comissao < cfg.comissaoMinima) return `comissão ${p.comissao}% < ${cfg.comissaoMinima}%`
+  // ML não informa comissão por produto: sem a % da categoria, passa direto. Shopee informa e é checada.
+  if (p.comissao == null) { if (p.plataforma !== 'mercadolivre') return 'comissão não informada' }
+  else if (p.comissao < cfg.comissaoMinima) return `comissão ${p.comissao}% < ${cfg.comissaoMinima}%`
   if (cfg.precoMinimo && p.preco < cfg.precoMinimo) return 'preço abaixo do mínimo'
   if (cfg.precoMaximo && p.preco > cfg.precoMaximo) return 'preço acima do máximo'
   const t = normalizar(p.titulo)

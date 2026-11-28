@@ -198,7 +198,7 @@ async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotu
     log(`${teste ? '🧪 Teste' : '🚀 Postando'} ${rotulo} → ${plataforma ? NOME_PLATAFORMA[plataforma] : 'qualquer loja'} / ${tipo || 'qualquer tipo'}`)
     const { produto, palavra } = await escolherProduto(cfg, { plataforma, tipo, log, avisar })
     const texto = montarMensagem(produto, cfg)
-    log(`   ✔ ${NOME_PLATAFORMA[produto.plataforma]} | ${produto.tipo} | ${produto.comissao}% | R$ ${produto.preco} | ${produto.titulo.slice(0, 60)}`)
+    log(`   ✔ ${NOME_PLATAFORMA[produto.plataforma]} | ${produto.tipo} | ${produto.comissao ?? "?"}% | R$ ${produto.preco} | ${produto.titulo.slice(0, 60)}`)
 
     let destinos = gruposAlvo
     if (destino === 'admin') {
@@ -316,7 +316,6 @@ function alertasConfig() {
   if (!cfg.numeroWhatsApp) a.push('Falta o número do chip dos achadinhos (Contas).')
   if (!cfg.administradores.length) a.push('Falta seu número pessoal (Contas), para testes e avisos.')
   if (cfg.plataformas.includes('shopee') && (!cfg.shopee.appId || !cfg.shopee.secret)) a.push('Shopee desligada: falta AppID e Secret da Open API (Contas).')
-  if (cfg.plataformas.includes('mercadolivre') && !Object.values(cfg.mercadolivre.comissaoPorCategoria).some((v) => typeof v === 'number' && v >= cfg.comissaoMinima)) a.push(`Mercado Livre desligado: falta a % de comissão da categoria Jardim (Contas), mínimo ${cfg.comissaoMinima}%.`)
   if (cfg.plataformas.includes('mercadolivre') && !cfg.mercadolivre.linkAfiliadoExemplo) a.push('Mercado Livre desligado: falta um link de afiliado meli.la da sua conta (Contas). Sem ele o robô não sabe para qual conta vai a comissão.')
   if (cfg.plataformas.includes('mercadolivre') && !cfg.mercadolivre.cookieSessao) a.push('Links do ML vão sair longos: cole o cookie de sessão do ML para gerar meli.la (Contas).')
   return a

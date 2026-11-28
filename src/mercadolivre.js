@@ -162,9 +162,6 @@ export function cardParaProduto(card, cfg, etiquetas) {
 }
 
 export async function buscarMercadoLivre(cfg, palavra) {
-  if (!Object.values(cfg.mercadolivre.comissaoPorCategoria).some((v) => typeof v === 'number' && v >= cfg.comissaoMinima)) {
-    throw new Error('Mercado Livre sem a % da categoria Jardim (comissaoPorCategoria) no config.json')
-  }
   const etiquetas = await etiquetasAfiliado(cfg)
   const slug = palavra.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')
   const resp = await fetch(`https://lista.mercadolivre.com.br/${slug}`, {

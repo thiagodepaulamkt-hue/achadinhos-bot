@@ -293,7 +293,7 @@
     <h2>Mercado Livre</h2>
     <label for="cMlLink">Um link de afiliado seu <span class="ajuda">Qualquer link gerado no painel de afiliados (meli.la/...). O robô tira dele a sua etiqueta.</span></label>
     <input id="cMlLink" data-c="mercadolivre.linkAfiliadoExemplo" inputmode="url">
-    <label for="cMlCom">Comissão da categoria "Jardim e Ar Livre" (%) <span class="ajuda">Veja no painel de afiliados do ML. Mudas, vasos e adubos ficam nessa categoria.</span></label>
+    <label for="cMlCom">Comissão da categoria "Jardim e Ar Livre" (%), opcional <span class="ajuda">Pode deixar em branco: o ML posta sem checar a %. Se preencher, o robô só usa o ML quando a % for igual ou maior que a mínima.</span></label>
     <input type="number" id="cMlCom" step="0.5" inputmode="decimal">
     <label for="cMlCookie">Cookie de sessão (para link curto meli.la) <span class="ajuda">Opcional. Sem ele os links saem longos (também comissionam).</span></label>
     <textarea id="cMlCookie" data-c="mercadolivre.cookieSessao" rows="3" autocomplete="off" spellcheck="false"></textarea>
@@ -503,7 +503,7 @@ document.addEventListener('click', async (e) => {
 function mostrarPrevia({ produto, texto }, sufixo) {
   $('#previa' + sufixo).style.display = 'block'
   $('#previaImg' + sufixo).src = produto.imagem || ''
-  $('#previaTxt' + sufixo).innerHTML = zap(texto) + `\n\n<span style="color:#777;font-size:12px">${esc(LOJA[produto.plataforma])} · ${produto.tipo} · comissão ${produto.comissao}% · ${produto.vendidos} vendidos</span>`
+  $('#previaTxt' + sufixo).innerHTML = zap(texto) + `\n\n<span style="color:#777;font-size:12px">${esc(LOJA[produto.plataforma])} · ${produto.tipo} · ${produto.comissao != null ? `comissão ${produto.comissao}% · ` : ""}${produto.vendidos} vendidos</span>`
 }
 
 $('#btnPausar').addEventListener('click', async () => {
