@@ -23,8 +23,8 @@
   header h1 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
   header h1 .ponto { width: 10px; height: 10px; border-radius: 50%; background: #ccc; margin-left: auto; }
   header h1 .ponto.on { background: #7dffb5; box-shadow: 0 0 0 3px rgba(125,255,181,.25); }
-  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  nav button { flex: 0 0 auto; background: none; border: 0; color: rgba(255,255,255,.75); font: inherit; font-size: 14px; padding: 8px 12px 10px; border-bottom: 3px solid transparent; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 2px; }
+  nav button { flex: 1 0 auto; background: none; border: 0; color: rgba(255,255,255,.75); font: inherit; font-size: 14px; padding: 8px 10px 10px; border-bottom: 3px solid transparent; }
   nav button.ativo { color: #fff; border-bottom-color: #fff; font-weight: 600; }
   main { max-width: 640px; margin: 0 auto; padding: 14px; }
   section { display: none; } section.ativo { display: block; }
