@@ -2,7 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import pino from 'pino'
 import { Jimp } from 'jimp'
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from '@whiskeysockets/baileys'
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, prepareWAMessageMedia, generateWAMessageFromContent } from '@whiskeysockets/baileys'
 import { cfg, carregarConfig, recarregarConfig, RAIZ } from './config.js'
 import { carregarEstado, getEstado, salvarEstado, marcarPostado, diaHoje } from './estado.js'
 import { agora, planoDoHorario, proximos, NOME_PLATAFORMA } from './agenda.js'
@@ -214,25 +214,48 @@ async function prepararFoto(url) {
   return null
 }
 
-async function enviar(jid, foto, texto) {
+// Sobe a foto para o WhatsApp UMA vez só. Depois a mesma foto (já no servidor) vai para todos os
+// grupos: assim nunca acontece de um grupo receber com foto e outro sem.
+async function subirFoto(foto, texto) {
   let ultimoErro
-  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+  for (let tentativa = 1; tentativa <= 4; tentativa++) {
     if (!(await esperarConexao())) { ultimoErro = new Error('WhatsApp desconectado'); continue }
     try {
-      if (foto) await sock.sendMessage(jid, { image: foto.imagem, caption: texto, ...(foto.jpegThumbnail && { jpegThumbnail: foto.jpegThumbnail }) })
-      else await sock.sendMessage(jid, { text: texto })
-      return
+      const { imageMessage } = await prepareWAMessageMedia(
+        { image: foto.imagem, caption: texto, ...(foto.jpegThumbnail && { jpegThumbnail: foto.jpegThumbnail }) },
+        { upload: sock.waUploadToServer, logger: pino({ level: 'silent' }), mediaUploadTimeoutMs: 60000 },
+      )
+      return imageMessage
     } catch (e) {
       ultimoErro = e
-      log(`   (envio falhou, tentativa ${tentativa}/3: ${e.message})`)
+      log(`   (subir a foto falhou, tentativa ${tentativa}/4: ${e.message})`)
       await esperar(8000 * tentativa)
     }
   }
-  if (foto) { // último recurso: melhor o post sem foto do que nenhum post
-    log('   (não deu para mandar com foto, mandando só o texto)')
-    if (await esperarConexao()) return sock.sendMessage(jid, { text: texto })
+  log(`   (não consegui subir a foto: ${ultimoErro?.message}). O post vai SEM foto em todos os grupos.`)
+  return null
+}
+
+/** midia: imageMessage já enviado ao servidor (ou null = só texto). Mesma mensagem em todos os grupos. */
+async function enviar(jid, midia, texto) {
+  let ultimoErro
+  for (let tentativa = 1; tentativa <= 4; tentativa++) {
+    if (!(await esperarConexao())) { ultimoErro = new Error('WhatsApp desconectado'); continue }
+    try {
+      if (midia) {
+        const msg = generateWAMessageFromContent(jid, { imageMessage: midia }, { userJid: sock.user.id })
+        await sock.relayMessage(jid, msg.message, { messageId: msg.key.id })
+      } else {
+        await sock.sendMessage(jid, { text: texto })
+      }
+      return
+    } catch (e) {
+      ultimoErro = e
+      log(`   (envio falhou, tentativa ${tentativa}/4: ${e.message})`)
+      await esperar(8000 * tentativa)
+    }
   }
-  throw ultimoErro
+  throw ultimoErro // nunca troca para "só texto" num grupo: o post fica igual em todos
 }
 
 // ---------------------------------------------------------------- Postagem
@@ -269,11 +292,12 @@ async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotu
     if (!destinos.length) throw new Error('Nenhum grupo de destino encontrado no WhatsApp do chip.')
 
     const foto = await prepararFoto(produto.imagem)
+    const midia = foto ? await subirFoto(foto, texto) : null
     let enviados = 0
     for (let i = 0; i < destinos.length; i++) {
       if (i > 0) await esperar(aleatorio(...cfg.intervaloEntreGruposSegundos) * 1000)
       try {
-        await enviar(destinos[i].id, foto, texto)
+        await enviar(destinos[i].id, midia, texto)
         enviados++
         log(`   📤 enviado para ${destinos[i].nome}`)
       } catch (e) {
