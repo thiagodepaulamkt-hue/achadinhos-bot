@@ -4,17 +4,29 @@ import crypto from 'node:crypto'
 
 const ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql'
 
-// "System Error" (10000) é instabilidade/limite da Shopee: espera e tenta de novo, sem desistir da loja.
-async function consultar(cfg, query, tentativa = 1) {
-  try {
-    return await consultarUmaVez(cfg, query)
-  } catch (e) {
-    if (tentativa < 3 && /error \[10000\]|System Error|fetch failed|timeout/i.test(e.message)) {
-      await new Promise((r) => setTimeout(r, 4000 * tentativa))
-      return consultar(cfg, query, tentativa + 1)
+// "System Error" (10000) é instabilidade da própria Shopee (testado em 05/12/2026: ela recusava ~1 a cada 2
+// chamadas, mesmo espaçadas e de internet fixa). Também cobre a internet do celular oscilando.
+// Espera cada vez mais e tenta até 5 vezes, sem desistir da loja.
+const ESPERAS = [3000, 8000, 15000, 25000]
+const INSTAVEL = /error \[10000\]|System Error|fetch failed|timeout|aborted|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket|Unexpected token|JSON/i
+let ultimaChamada = 0
+
+async function consultar(cfg, query) {
+  let ultimoErro
+  for (let tentativa = 0; tentativa <= ESPERAS.length; tentativa++) {
+    // no mínimo 2s entre chamadas, para não piorar a instabilidade
+    const falta = ultimaChamada + 2000 - Date.now()
+    if (falta > 0) await new Promise((r) => setTimeout(r, falta))
+    ultimaChamada = Date.now()
+    try {
+      return await consultarUmaVez(cfg, query)
+    } catch (e) {
+      ultimoErro = e
+      if (!INSTAVEL.test(e.message) || tentativa === ESPERAS.length) break
+      await new Promise((r) => setTimeout(r, ESPERAS[tentativa] + Math.random() * 2000))
     }
-    throw e
   }
+  throw ultimoErro
 }
 
 async function consultarUmaVez(cfg, query) {

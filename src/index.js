@@ -175,35 +175,64 @@ async function avisar(tipo, texto) {
   for (const n of cfg.administradores) await sock.sendMessage(await jidDoNumero(n), { text: `🤖 ${texto}` }).catch(() => {})
 }
 
-// Baixa a foto uma vez e gera a miniatura aqui (o Baileys não reconhece o jimp 1.x sozinho).
+// No 4G a conexão do WhatsApp cai e volta sozinha (408). Em vez de desistir, espera ela voltar.
+async function esperarConexao(maxMs = 3 * 60 * 1000) {
+  const ate = Date.now() + maxMs
+  while (!conectado && Date.now() < ate) await esperar(2000)
+  return conectado
+}
+
+const ehJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+const ehPng = (b) => b.length > 8 && b.subarray(1, 4).toString() === 'PNG'
+
+// Baixa a foto (3 tentativas, a internet do celular oscila), garante JPEG/PNG (o WhatsApp não aceita
+// GIF/WebP como foto de post: converte) e gera a miniatura (o Baileys não reconhece o jimp 1.x sozinho).
 async function prepararFoto(url) {
-  if (!url) return null
-  try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(20000) })
-    if (!resp.ok) throw new Error('foto respondeu ' + resp.status)
-    const imagem = Buffer.from(await resp.arrayBuffer())
-    let jpegThumbnail
+  if (!url) { log('   (produto sem foto na loja)'); return null }
+  let ultimoErro
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
     try {
-      const img = await Jimp.read(imagem)
-      jpegThumbnail = await img.resize({ w: 32 }).getBuffer('image/jpeg', { quality: 50 })
-    } catch { /* sem miniatura, a foto vai mesmo assim */ }
-    return { imagem, jpegThumbnail }
-  } catch (e) {
-    log(`   (sem foto: ${e.message})`)
-    return null
+      const resp = await fetch(url, { signal: AbortSignal.timeout(25000), headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36' } })
+      if (!resp.ok) throw new Error('a loja respondeu ' + resp.status)
+      let imagem = Buffer.from(await resp.arrayBuffer())
+      if (imagem.length < 1000) throw new Error('arquivo de foto vazio')
+      let img = null
+      try { img = await Jimp.read(imagem) } catch { /* formato que o jimp não lê */ }
+      if (!ehJpeg(imagem) && !ehPng(imagem)) {
+        if (!img) throw new Error('formato de foto não suportado')
+        imagem = await img.getBuffer('image/jpeg', { quality: 85 })
+      }
+      let jpegThumbnail
+      try { if (img) jpegThumbnail = await img.clone().resize({ w: 32 }).getBuffer('image/jpeg', { quality: 50 }) } catch { /* vai sem miniatura */ }
+      return { imagem, jpegThumbnail }
+    } catch (e) {
+      ultimoErro = e
+      if (tentativa < 3) await esperar(3000 * tentativa)
+    }
   }
+  log(`   (sem foto depois de 3 tentativas: ${ultimoErro.message})`)
+  return null
 }
 
 async function enviar(jid, foto, texto) {
-  if (foto) {
+  let ultimoErro
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    if (!(await esperarConexao())) { ultimoErro = new Error('WhatsApp desconectado'); continue }
     try {
-      await sock.sendMessage(jid, { image: foto.imagem, caption: texto, ...(foto.jpegThumbnail && { jpegThumbnail: foto.jpegThumbnail }) })
+      if (foto) await sock.sendMessage(jid, { image: foto.imagem, caption: texto, ...(foto.jpegThumbnail && { jpegThumbnail: foto.jpegThumbnail }) })
+      else await sock.sendMessage(jid, { text: texto })
       return
     } catch (e) {
-      log(`   (falhou com foto, mandando só texto: ${e.message})`)
+      ultimoErro = e
+      log(`   (envio falhou, tentativa ${tentativa}/3: ${e.message})`)
+      await esperar(8000 * tentativa)
     }
   }
-  await sock.sendMessage(jid, { text: texto })
+  if (foto) { // último recurso: melhor o post sem foto do que nenhum post
+    log('   (não deu para mandar com foto, mandando só o texto)')
+    if (await esperarConexao()) return sock.sendMessage(jid, { text: texto })
+  }
+  throw ultimoErro
 }
 
 // ---------------------------------------------------------------- Postagem
@@ -222,7 +251,8 @@ async function gerarPrevia(forcar = {}) {
 /** destino: 'grupos' | 'admin' | jid */
 async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotulo = '' } = {}) {
   if (postando) throw new Error('Já tem uma postagem em andamento, aguarde.')
-  if (!conectado) throw new Error('O robô não está conectado ao WhatsApp.')
+  if (!conectado) log('   (WhatsApp reconectando, esperando até 3 minutos...)')
+  if (!(await esperarConexao())) throw new Error('O robô não está conectado ao WhatsApp.')
   postando = true
   try {
     const teste = destino !== 'grupos'
@@ -239,11 +269,18 @@ async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotu
     if (!destinos.length) throw new Error('Nenhum grupo de destino encontrado no WhatsApp do chip.')
 
     const foto = await prepararFoto(produto.imagem)
+    let enviados = 0
     for (let i = 0; i < destinos.length; i++) {
       if (i > 0) await esperar(aleatorio(...cfg.intervaloEntreGruposSegundos) * 1000)
-      await enviar(destinos[i].id, foto, texto)
-      log(`   📤 enviado para ${destinos[i].nome}`)
+      try {
+        await enviar(destinos[i].id, foto, texto)
+        enviados++
+        log(`   📤 enviado para ${destinos[i].nome}`)
+      } catch (e) {
+        log(`   ❌ não foi para ${destinos[i].nome}: ${e.message}`) // segue para os outros grupos
+      }
     }
+    if (!enviados) throw new Error('não consegui enviar para nenhum grupo (conexão instável)')
     if (!teste) marcarPostado(produto, cfg, palavra)
     return { produto, texto }
   } finally {
@@ -263,11 +300,17 @@ setInterval(async () => {
   if (getEstado().pausado) return log(`⏸️  ${hora}: pausado, não postei.`)
   const plano = planoDoHorario(cfg, hora, data)
   await esperar(aleatorio(0, cfg.variacaoMinutos) * 60 * 1000)
-  try {
-    await postar({ ...plano, rotulo: hora })
-  } catch (e) {
-    log('❌ Falha na postagem:', e.message)
-    avisar('falha-post', `Não consegui postar às ${hora}: ${e.message}`)
+  // Se falhar (Shopee instável, WhatsApp caiu), tenta de novo mais 2 vezes antes de desistir do horário.
+  // Só repete quando nada foi enviado, então não duplica post nos grupos.
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    try {
+      await postar({ ...plano, rotulo: tentativa > 1 ? `${hora} (tentativa ${tentativa})` : hora })
+      return
+    } catch (e) {
+      log(`❌ Falha na postagem (${tentativa}/3):`, e.message)
+      if (tentativa === 3) return avisar('falha-post', `Não consegui postar às ${hora}: ${e.message}`)
+      await esperar(tentativa * 2 * 60 * 1000) // 2 min, depois 4 min
+    }
   }
 }, 15 * 1000)
 
