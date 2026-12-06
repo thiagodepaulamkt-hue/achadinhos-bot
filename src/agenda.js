@@ -24,7 +24,8 @@ export function planoDoHorario(cfg, hora, data) {
 
   // Modo "mercadolivre": Shopee sempre outros; nos horários do ML, X% são mudas e o resto outros.
   // O horário do "outro" no ML muda a cada dia, pra não cair sempre na mesma hora.
-  if (cfg.mudas?.modo === 'mercadolivre') {
+  // Sem o ML na agenda (ex.: "Só Shopee"), esse modo deixaria o dia sem mudas: aí as mudas intercalam na Shopee.
+  if (cfg.mudas?.modo === 'mercadolivre' && ordem.includes('mercadolivre')) {
     if (plataforma !== 'mercadolivre') return { plataforma, tipo: 'outro' }
     const p = Math.min(1, Math.max(0, Number(cfg.mudas.proporcaoML ?? 0.75)))
     const j = cfg.horarios.slice(0, i + 1).filter((_, k) => ordem[k % ordem.length] === 'mercadolivre').length - 1 + numDia

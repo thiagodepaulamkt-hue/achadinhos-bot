@@ -440,7 +440,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => { if (e.target.closest('#dias')) marcar(true) })
 
 function desenharHoras() {
-  const modoML = $('#cModoMudas').value === 'mercadolivre'
+  const modoML = $('#cModoMudas').value === 'mercadolivre' && $('#cOrdem').value.includes('mercadolivre')
   $('#blocoPropML').style.display = modoML ? '' : 'none'
   $('#blocoIntercalar').style.display = modoML ? 'none' : ''
   const ini = $('#cInicio').value || '08:00', fim = $('#cFim').value || '21:00', passo = Number($('#cIntervalo').value) || 60
