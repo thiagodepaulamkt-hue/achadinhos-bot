@@ -25,7 +25,16 @@ function json(res, status, obj) {
 
 function atualizarRobo(api) {
   api.log('⬇️  Atualizando o robô...')
-  const saida = execSync('git pull --ff-only && npm install --no-audit --no-fund', { cwd: RAIZ, encoding: 'utf8', timeout: 5 * 60 * 1000 })
+  // Iguala o código ao do GitHub (o npm do celular reescreve o package-lock e travava o "git pull").
+  // config.json e dados/ não são controlados pelo git, então ficam intactos.
+  let saida
+  try {
+    saida = execSync('git fetch origin main && git reset --hard origin/main && npm install --no-audit --no-fund', { cwd: RAIZ, encoding: 'utf8', timeout: 5 * 60 * 1000, stdio: 'pipe' })
+  } catch (e) {
+    const detalhe = String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-4).join(' | ')
+    api.log('❌ Falha ao atualizar: ' + detalhe)
+    throw new Error('Falha ao atualizar: ' + detalhe)
+  }
   api.log(saida.trim().split('\n').slice(-3).join(' | '))
   api.log('🔄 Reiniciando com a versão nova...')
   setTimeout(() => process.exit(0), 1500) // o iniciar.sh liga de novo
