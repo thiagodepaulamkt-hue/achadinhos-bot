@@ -23,17 +23,28 @@ function json(res, status, obj) {
   res.end(JSON.stringify(obj))
 }
 
+const BAIXAR = 'git fetch origin main || (sleep 5 && git fetch origin main) || (sleep 15 && git fetch origin main)'
+const SEM_INTERNET = /could not (connect|resolve)|failed to connect|timed out|network is unreachable|temporary failure in name resolution/i
+
+function explicarFalha(api, e) {
+  const detalhe = String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-4).join(' | ')
+  api.log('❌ Falha ao atualizar: ' + detalhe)
+  if (SEM_INTERNET.test(detalhe)) {
+    return 'O Termux está sem internet agora (não alcançou o GitHub). Nada foi alterado. Se estiver no 4G: Configurações → Apps → Termux → Dados móveis → libere "Dados em segundo plano" e "Uso irrestrito de dados". Depois tente de novo.'
+  }
+  return 'Falha ao atualizar: ' + detalhe
+}
+
 function atualizarRobo(api) {
   api.log('⬇️  Atualizando o robô...')
   // Iguala o código ao do GitHub (o npm do celular reescreve o package-lock e travava o "git pull").
   // config.json e dados/ não são controlados pelo git, então ficam intactos.
   let saida
   try {
-    saida = execSync('git fetch origin main && git reset --hard origin/main && npm install --no-audit --no-fund', { cwd: RAIZ, encoding: 'utf8', timeout: 5 * 60 * 1000, stdio: 'pipe' })
+    // a internet do celular oscila (ex.: troca Wi-Fi/4G): tenta baixar 3 vezes antes de desistir
+    saida = execSync(`(${BAIXAR}) && git reset --hard origin/main && npm install --no-audit --no-fund`, { cwd: RAIZ, encoding: 'utf8', timeout: 5 * 60 * 1000, stdio: 'pipe' })
   } catch (e) {
-    const detalhe = String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-4).join(' | ')
-    api.log('❌ Falha ao atualizar: ' + detalhe)
-    throw new Error('Falha ao atualizar: ' + detalhe)
+    throw new Error(explicarFalha(api, e))
   }
   api.log(saida.trim().split('\n').slice(-3).join(' | '))
   api.log('🔄 Reiniciando com a versão nova...')
