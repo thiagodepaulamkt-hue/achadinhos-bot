@@ -37,12 +37,43 @@ let postando = false
 const sessaoDir = path.join(RAIZ, 'dados', 'sessao')
 
 // ---------------------------------------------------------------- WhatsApp
+// Versão do WhatsApp Web que o robô diz usar. Se ficar velha, o WhatsApp recusa a conexão (erro 405).
+// A Baileys mudou de pasta no GitHub e a função dela (fetchLatestBaileysVersion) passou a cair na versão
+// antiga embutida; por isso lemos o arquivo no lugar novo e, se falhar, usamos a reserva abaixo.
+const VERSAO_RESERVA = [2, 3000, 1056491763] // atualizada em 05/12/2026
+const FONTES_VERSAO = [
+  'https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/packages/baileys/src/Defaults/baileys-version.json',
+  'https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json',
+]
+let versaoLogada = ''
+
+async function versaoWhatsApp() {
+  let versao = null
+  for (const url of FONTES_VERSAO) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10_000) })
+      const v = r.ok ? (await r.json()).version : null
+      if (Array.isArray(v) && v.length === 3 && v.every(Number.isInteger)) { versao = v; break }
+    } catch { /* tenta a próxima */ }
+  }
+  if (!versao) {
+    try {
+      const { version, isLatest } = await fetchLatestBaileysVersion()
+      if (isLatest) versao = version
+    } catch { /* usa a reserva */ }
+  }
+  // nunca usa uma versão mais velha que a reserva
+  if (!versao || versao[2] < VERSAO_RESERVA[2]) versao = VERSAO_RESERVA
+  const texto = versao.join('.')
+  if (texto !== versaoLogada) { versaoLogada = texto; log(`ℹ️  Versão do WhatsApp Web: ${texto}`) }
+  return versao
+}
+
 async function iniciar() {
   const minha = ++geracao
   conectado = false
   const { state, saveCreds } = await useMultiFileAuthState(sessaoDir)
-  let version
-  try { ({ version } = await fetchLatestBaileysVersion()) } catch { /* usa a padrão da lib */ }
+  const version = await versaoWhatsApp()
 
   const s = makeWASocket({
     auth: state,
