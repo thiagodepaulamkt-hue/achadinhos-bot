@@ -93,7 +93,7 @@ async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
     } catch (e) {
       log(`   ⚠️  ${e.message}`)
       if (ERRO_FATAL.test(e.message)) {
-        if (/pediu verificação/.test(e.message)) avisar?.("ml-bloqueado", "⚠️ O Mercado Livre está pedindo verificação e bloqueou a busca automática de produtos. Enquanto isso, os horários do ML usam a Shopee. Me avise se continuar por mais de 1 dia.")
+        if (/pediu verificação/.test(e.message)) avisar?.("ml-bloqueado", "⚠️ O Mercado Livre bloqueou a busca de produtos (" + e.message + "). Enquanto isso, os horários do ML usam a Shopee. Cole um cookie novo no painel → Contas (pegue com o ML aberto e logado no Chrome).")
         return { erro: e.message }
       }
       continue

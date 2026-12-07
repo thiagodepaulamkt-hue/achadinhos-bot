@@ -6,7 +6,7 @@ const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Geck
 
 let etiquetasCache = null
 let etiquetasDe = ''
-export function limparCacheML() { etiquetasCache = null; csrfCache = null }
+export function limparCacheML() { etiquetasCache = null; csrfCache = null; bloqueadoSemLoginAte = 0 }
 
 // ---------------------------------------------------------------- link curto (meli.la)
 // O "Gerador de links" do painel de afiliados funciona com a sessão do navegador (cookie).
@@ -161,15 +161,34 @@ export function cardParaProduto(card, cfg, etiquetas) {
   }
 }
 
+// Desde 07/12/2026 o ML pede login para visitas automáticas. Sem login bloqueado, a busca usa a sua sessão
+// (o mesmo cookie do link curto), como se você abrisse a busca no navegador. Volume baixo: ~1 busca por horário.
+let bloqueadoSemLoginAte = 0
+const BLOQUEIO = /account-verification|negative_traffic|\/gz\/|login\./
+
+async function abrirBusca(url, cookie) {
+  const headers = cookie
+    ? { cookie, 'User-Agent': UA_PC, 'Accept-Language': 'pt-BR,pt;q=0.9', accept: 'text/html,application/xhtml+xml', referer: 'https://www.mercadolivre.com.br/' }
+    : { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' }
+  return fetch(url, { headers, signal: AbortSignal.timeout(25000) })
+}
+
 export async function buscarMercadoLivre(cfg, palavra) {
   const etiquetas = await etiquetasAfiliado(cfg)
   const slug = palavra.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')
-  const resp = await fetch(`https://lista.mercadolivre.com.br/${slug}`, {
-    headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' },
-    signal: AbortSignal.timeout(25000),
-  })
+  const url = `https://lista.mercadolivre.com.br/${slug}`
+  const cookie = (cfg.mercadolivre.cookieSessao || '').trim().replace(/^cookie:\s*/i, '')
+  let resp
+  if (Date.now() >= bloqueadoSemLoginAte) {
+    resp = await abrirBusca(url)
+    if (BLOQUEIO.test(resp.url)) { bloqueadoSemLoginAte = Date.now() + 6 * 60 * 60 * 1000; resp = null }
+  }
+  if (!resp) {
+    if (!cookie) throw new Error('Mercado Livre pediu verificação (login) e não há cookie de sessão no painel: busca do ML pausada')
+    resp = await abrirBusca(url, cookie)
+    if (BLOQUEIO.test(resp.url)) throw new Error('Mercado Livre pediu verificação mesmo com o seu cookie (cookie vencido?): busca do ML pausada')
+  }
   if (!resp.ok) throw new Error(`Mercado Livre respondeu ${resp.status} na busca "${palavra}"`)
-  if (/account-verification|negative_traffic/.test(resp.url)) throw new Error("Mercado Livre pediu verificação (bloqueio de acesso automático): busca do ML pausada")
   const html = await resp.text()
   const cards = extrairPolycards(html)
   if (!cards.length) throw new Error(`Mercado Livre: nenhum produto lido na busca "${palavra}" (a página pode ter mudado)`)
