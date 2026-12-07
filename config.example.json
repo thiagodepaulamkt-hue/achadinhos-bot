@@ -9,7 +9,7 @@
   "agenda": {
     "inicio": "08:00",
     "fim": "21:00",
-    "intervaloMinutos": 60,
+    "intervaloMinutos": 30,
     "ordemPlataformas": [
       "mercadolivre",
       "shopee"
@@ -39,6 +39,7 @@
   "mudas": {
     "modo": "mercadolivre",
     "proporcaoML": 0.75,
+    "mudasShopeePorDia": 4,
     "intercalar": true,
     "inverterACadaDia": true
   },

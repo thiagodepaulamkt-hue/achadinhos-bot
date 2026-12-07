@@ -55,8 +55,9 @@ export function normalizar(bruta) {
   cfg.mudas ||= {}
   cfg.mudas.intercalar ??= true
   cfg.mudas.inverterACadaDia ??= true
-  cfg.mudas.modo ||= 'mercadolivre' // 'mercadolivre' = mudas só no ML | 'intercalar' = nas duas lojas
+  cfg.mudas.modo ||= 'mercadolivre' // 'mercadolivre' = ML com X% de mudas e Shopee com N por dia | 'intercalar' = nas duas lojas
   cfg.mudas.proporcaoML = Number(cfg.mudas.proporcaoML ?? 0.75)
+  cfg.mudas.mudasShopeePorDia = Number(cfg.mudas.mudasShopeePorDia ?? 4) // quantas mudas nos horários da Shopee
   cfg.palavrasChave ||= {}
   cfg.palavrasChave.mudas ||= []
   cfg.palavrasChave.outros ||= []

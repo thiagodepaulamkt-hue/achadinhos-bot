@@ -22,14 +22,18 @@ export function planoDoHorario(cfg, hora, data) {
   if (i < 0) return { plataforma, tipo: null }
   const numDia = Math.floor(Date.parse(`${data}T12:00:00Z`) / DIA_MS)
 
-  // Modo "mercadolivre": Shopee sempre outros; nos horários do ML, X% são mudas e o resto outros.
+  // Modo "mercadolivre": nos horários do ML, X% são mudas; na Shopee, N mudas por dia (padrão 4); o resto outros.
   // O horário do "outro" no ML muda a cada dia, pra não cair sempre na mesma hora.
   // Sem o ML na agenda (ex.: "Só Shopee"), esse modo deixaria o dia sem mudas: aí as mudas intercalam na Shopee.
   if (cfg.mudas?.modo === 'mercadolivre' && ordem.includes('mercadolivre')) {
-    if (plataforma !== 'mercadolivre') return { plataforma, tipo: 'outro' }
-    const p = Math.min(1, Math.max(0, Number(cfg.mudas.proporcaoML ?? 0.75)))
-    const j = cfg.horarios.slice(0, i + 1).filter((_, k) => ordem[k % ordem.length] === 'mercadolivre').length - 1 + numDia
-    return { plataforma, tipo: Math.ceil((j + 1) * p) > Math.ceil(j * p) ? 'muda' : 'outro' }
+    // Mesma conta nas duas lojas: espalha as mudas pelo dia e gira o horário a cada dia.
+    // Com a fração p, uma janela de N horários seguidos tem sempre round(N*p) mudas (ex.: Shopee 4 de 13).
+    const daLoja = cfg.horarios.filter((_, k) => ordem[k % ordem.length] === plataforma).length
+    const p = plataforma === 'mercadolivre'
+      ? Math.min(1, Math.max(0, Number(cfg.mudas.proporcaoML ?? 0.75)))
+      : Math.min(1, Math.max(0, Number(cfg.mudas.mudasShopeePorDia ?? 4) / (daLoja || 1)))
+    const j = cfg.horarios.slice(0, i + 1).filter((_, k) => ordem[k % ordem.length] === plataforma).length - 1 + numDia
+    return { plataforma, tipo: Math.ceil((j + 1) * p - 1e-9) > Math.ceil(j * p - 1e-9) ? 'muda' : 'outro' }
   }
 
   if (!cfg.mudas?.intercalar) return { plataforma, tipo: null }

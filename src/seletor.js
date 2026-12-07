@@ -5,7 +5,6 @@ import { getEstado, motivoRepetido } from './estado.js'
 
 const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)]
 const normalizar = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const embaralhar = (l) => [...l].sort(() => Math.random() - 0.5)
 
 // É muda/planta viva? (e não vaso, adubo, semente etc. que aparecem nas buscas de muda)
 const SINAL_MUDA = /\b(mudas?|enxertad[ao]s?|orquideas?|rosas? do deserto|bonsai|suculentas?|cactos?|cactus|plantas? (vivas?|naturais?|adultas?)|bulbos?|rizomas?)\b/
@@ -14,7 +13,7 @@ export const ehMuda = (titulo) => {
   const t = normalizar(titulo)
   return SINAL_MUDA.test(t) && !NAO_MUDA.test(t) && !/sement|\bseeds?\b|\bsem\. /.test(t) && // pega "sement." abreviado
     !/\bmuda(m)? (de )?cor|\bmuda(m)? de (temperatura|tom|forma)|\b(squishy|fidget|toys?|sensorial|anti.?stress|caneca|copo|garrafa|camiseta|esmalte|batom|pelucia|led|lampada)\b/.test(t) && // "muda" do verbo mudar
-    !/\b(fibras?|musgos?|esfagno|sphagnum|frisador(es)?|eva|gel|hidrogel|hidrosilo|arranhador(es)?|gatos?|cachorros?|pets?|formato|moldes?|forminhas?|artesanato|coco|cascas?|pedras?|cascalhos?|argila|carvao|xaxim|casca de pinus|perlita|vermiculita|enraizador|hormonio|clips?|presilhas?|grampos?|amarrilhos?|arames?|cordas?|pulverizador(es)?|kit cultivo|decorac(ao|oes)|decorativ[ao]s?|chaveiros?|bijuterias?|brincos?|colares?|pingentes?|tecidos?|toalhas?|almofadas?|papel|quadros?|pinturas?|imas?)\b/.test(t) // acessórios que citam a planta
+    !/\b(fibras?|musgos?|esfagno|sphagnum|frisador(es)?|eva|gel|hidrogel|hidrosilo|arranhador(es)?|gatos?|cachorros?|pets?|formato|moldes?|forminhas?|artesanato|coco|cascas?|pedras?|cascalhos?|argila|carvao|xaxim|casca de pinus|perlita|vermiculita|enraizador|hormonio|clips?|presilhas?|grampos?|amarrilhos?|arames?|cordas?|pulverizador(es)?|kit cultivo|npk|calcario|(micro)?nutrientes?|nutric(ao|oes)|osmocote|bokashi|farinha de osso|torta de mamona|inseticidas?|fungicidas?|defensivos?|neem|cupinicida|formicida|crescimento e floracao|miniaturas?|maquetes?|ameixas?|frutas? secas?|tint|labial|batom|capotraste|violao|guitarra|cavadeiras?|pacotes?|stencil|cortador(es)?|floral|simulad[ao]s?|buques?|noiva|remedios?|penas|passaros?|ferramentas?|transplante|decorac(ao|oes)|decorativ[ao]s?|chaveiros?|bijuterias?|brincos?|colares?|pingentes?|tecidos?|toalhas?|almofadas?|papel|quadros?|pinturas?|imas?)\b/.test(t) // acessórios que citam a planta
 }
 
 // O título precisa ter pelo menos uma palavra importante da busca (evita "brinquedo" na busca "regador").
@@ -56,13 +55,37 @@ async function buscar(plataforma, cfg, palavra) {
   throw new Error('plataforma desconhecida: ' + plataforma)
 }
 
+// Mudas que mais vendem no ML (pesquisa de 06/12/2026: vendas dos 10 primeiros de cada busca).
+// Peso maior = sai mais vezes. Somam-se às palavras de mudas do painel (que ficam com peso 1).
+export const MUDAS_MAIS_VENDIDAS = {
+  'orquidea negra': 5, 'orquidea denphal': 5, 'orquidea phalaenopsis': 5, 'muda de jabuticaba': 5, 'muda de amora': 4,
+  'orquidea dendrobium': 4, 'orquidea cattleya': 4, 'muda de acerola': 4,
+  'rosa do deserto': 3, 'rosa do deserto enxertada': 3, 'orquidea oncidium': 3, 'orquidea vanda': 2,
+  'muda de mirtilo': 2, 'muda de uva': 2, 'muda frutifera enxertada': 2, 'muda limao siciliano': 2, 'muda de morango': 2,
+  'muda de lichia': 2, 'muda de abacate': 2, 'muda de manga': 2, 'muda de figo': 2,
+  'philodendron': 2, 'hoya': 2, 'anturio': 2, 'jiboia planta': 2, 'espada de sao jorge': 2,
+  'suculentas naturais': 2, 'echeveria': 2, 'cacto natural': 2, 'bonsai': 2, 'orquidea adulta': 2,
+  'muda de bougainville': 2, 'rosa trepadeira': 2, 'muda de azaleia': 2, 'muda de jasmim': 2, 'muda de lavanda': 2, 'muda de hortensia': 2,
+}
+
+// Ordem das palavras: sorteio com peso (as mais vendidas saem antes com mais frequência);
+// as usadas há pouco ficam por último, para variar.
+function ordemDasPalavras(cfg, tipo) {
+  const base = cfg.palavrasChave[tipo === 'muda' ? 'mudas' : 'outros']
+  const pesos = new Map(base.map((w) => [w, 1]))
+  if (tipo === 'muda' && cfg.mudas?.preferirMaisVendidas !== false) {
+    for (const [w, peso] of Object.entries(MUDAS_MAIS_VENDIDAS)) pesos.set(w, Math.max(peso, pesos.get(w) || 0))
+  }
+  const recentes = new Set(getEstado().ultimasPalavras)
+  const sorteio = [...pesos].map(([w, peso]) => [w, Math.random() ** (1 / peso) - (recentes.has(w) ? 1 : 0)])
+  return sorteio.sort((a, b) => b[1] - a[1]).map(([w]) => w)
+}
+
 const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação/ // credencial faltando ou bloqueio: não insiste na plataforma
 
 async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
-  const lista = cfg.palavrasChave[tipo === 'muda' ? 'mudas' : 'outros']
-  if (!lista.length) return null
-  const recentes = new Set(getEstado().ultimasPalavras)
-  const ordem = [...embaralhar(lista.filter((w) => !recentes.has(w))), ...embaralhar(lista.filter((w) => recentes.has(w)))]
+  const ordem = ordemDasPalavras(cfg, tipo)
+  if (!ordem.length) return null
   for (const palavra of ordem.slice(0, maxPalavras)) {
     let produtos
     try {
@@ -109,8 +132,11 @@ export async function escolherProduto(cfg, { plataforma = null, tipo = null, log
   const permitirOutra = !plataforma || cfg.agenda.seFalharUsarOutraPlataforma
 
   const tentativas = [[principal, tipos[0]]]
+  // Muda na Shopee é rara: sem muda boa lá, o horário fica com outro produto da Shopee (mantém a alternância das lojas).
+  const shopeeMuda = principal === 'shopee' && tipos[0] === 'muda'
+  if (shopeeMuda) tentativas.push([principal, tipos[1]])
   if (permitirOutra) for (const o of outras) tentativas.push([o, tipos[0]])
-  tentativas.push([principal, tipos[1]])
+  if (!shopeeMuda) tentativas.push([principal, tipos[1]])
   if (permitirOutra) for (const o of outras) tentativas.push([o, tipos[1]])
 
   const erros = []

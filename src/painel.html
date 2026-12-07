@@ -190,7 +190,7 @@
     <h2>Mudas</h2>
     <label for="cModoMudas">Onde vão as mudas</label>
     <select id="cModoMudas" data-c="mudas.modo">
-      <option value="mercadolivre">Só no Mercado Livre (Shopee sempre outros produtos)</option>
+      <option value="mercadolivre">Mais no Mercado Livre (Shopee com poucas mudas)</option>
       <option value="intercalar">Intercalar nas duas lojas</option>
     </select>
     <div id="blocoPropML">
@@ -200,6 +200,15 @@
         <option value="0.75">3 mudas a cada 4 posts</option>
         <option value="0.67">2 mudas a cada 3 posts</option>
         <option value="0.5">Metade mudas, metade outros</option>
+      </select>
+      <label for="cMudasShopee">Mudas nos horários da Shopee (por dia)</label>
+      <select id="cMudasShopee" data-c="mudas.mudasShopeePorDia" data-tipo="num">
+        <option value="0">Nenhuma (só outros produtos)</option>
+        <option value="2">2 por dia</option>
+        <option value="3">3 por dia</option>
+        <option value="4">4 por dia</option>
+        <option value="5">5 por dia</option>
+        <option value="6">6 por dia</option>
       </select>
     </div>
     <div id="blocoIntercalar">
@@ -402,6 +411,7 @@ function preencher() {
   const [gmin, gmax] = config.intervaloEntreGruposSegundos || [20, 45]
   $('#cGrMin').value = gmin; $('#cGrMax').value = gmax
   $('#cMlCom').value = config.mercadolivre?.comissaoPorCategoria?.MLB1621 ?? ''
+  $('#cMudasShopee').value = config.mudas?.mudasShopeePorDia ?? 4
   if (!$('#cIntervalo').querySelector(`option[value="${config.agenda?.intervaloMinutos}"]`) && config.agenda?.intervaloMinutos) {
     $('#cIntervalo').add(new Option(`A cada ${config.agenda.intervaloMinutos} minutos`, config.agenda.intervaloMinutos))
     $('#cIntervalo').value = config.agenda.intervaloMinutos
