@@ -89,6 +89,13 @@ export function linkAfiliadoML(urlProduto, etiquetas) {
 
 /** Extrai todos os objetos "polycard":{...} do HTML da busca. */
 export function extrairPolycards(html) {
+  let cards = lerPolycards(html)
+  // Em algumas versões da página os dados vêm dentro de um texto, com as aspas escapadas (\")
+  if (!cards.length && html.includes('\\"polycard\\":{')) cards = lerPolycards(html.replace(/\\(["\\/])/g, '$1'))
+  return cards
+}
+
+function lerPolycards(html) {
   const marca = '"polycard":{'
   const cards = []
   let i = html.indexOf(marca)
@@ -168,7 +175,7 @@ const BLOQUEIO = /account-verification|negative_traffic|\/gz\/|login\./
 
 async function abrirBusca(url, cookie) {
   const headers = cookie
-    ? { cookie, 'User-Agent': UA_PC, 'Accept-Language': 'pt-BR,pt;q=0.9', accept: 'text/html,application/xhtml+xml', referer: 'https://www.mercadolivre.com.br/' }
+    ? { cookie, 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', accept: 'text/html,application/xhtml+xml', referer: 'https://www.mercadolivre.com.br/' }
     : { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' }
   return fetch(url, { headers, signal: AbortSignal.timeout(25000) })
 }
@@ -178,10 +185,11 @@ export async function buscarMercadoLivre(cfg, palavra) {
   const slug = palavra.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')
   const url = `https://lista.mercadolivre.com.br/${slug}`
   const cookie = (cfg.mercadolivre.cookieSessao || '').trim().replace(/^cookie:\s*/i, '')
-  let resp
+  let resp, semLogin = false
   if (Date.now() >= bloqueadoSemLoginAte) {
     resp = await abrirBusca(url)
-    if (BLOQUEIO.test(resp.url)) { bloqueadoSemLoginAte = Date.now() + 6 * 60 * 60 * 1000; resp = null }
+    semLogin = true
+    if (BLOQUEIO.test(resp.url)) { bloqueadoSemLoginAte = Date.now() + 6 * 60 * 60 * 1000; resp = null; semLogin = false }
   }
   if (!resp) {
     if (!cookie) throw new Error('Mercado Livre pediu verificação (login) e não há cookie de sessão no painel: busca do ML pausada')
@@ -191,6 +199,11 @@ export async function buscarMercadoLivre(cfg, palavra) {
   if (!resp.ok) throw new Error(`Mercado Livre respondeu ${resp.status} na busca "${palavra}"`)
   const html = await resp.text()
   const cards = extrairPolycards(html)
-  if (!cards.length) throw new Error(`Mercado Livre: nenhum produto lido na busca "${palavra}" (a página pode ter mudado)`)
+  if (!cards.length) {
+    // Diz o que veio, para dar pra corrigir pelo print do Registro
+    const titulo = (html.match(/<title[^>]*>([^<]*)/i)?.[1] || '').trim().slice(0, 60)
+    const pista = `[${resp.status} ${new URL(resp.url).hostname}${new URL(resp.url).pathname.slice(0, 40)} | "${titulo}" | ${Math.round(html.length / 1024)}kb | pc:${html.split('polycard').length - 1} res:${html.split('"results"').length - 1} ${cookie && !semLogin ? 'logado' : 'sem login'}]`
+    throw new Error(`Mercado Livre: nenhum produto lido na busca "${palavra}" ${pista}`)
+  }
   return cards.map((c) => cardParaProduto(c, cfg, etiquetas)).filter(Boolean)
 }
