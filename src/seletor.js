@@ -81,9 +81,9 @@ function ordemDasPalavras(cfg, tipo) {
   return sorteio.sort((a, b) => b[1] - a[1]).map(([w]) => w)
 }
 
-const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação/ // credencial faltando ou bloqueio: não insiste na plataforma
+const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação|em pausa|\(429\)/ // credencial faltando ou bloqueio: não insiste na plataforma
 
-async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = 6) {
+async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = plataforma === 'mercadolivre' ? 3 : 6) {
   const ordem = ordemDasPalavras(cfg, tipo)
   if (!ordem.length) return null
   for (const palavra of ordem.slice(0, maxPalavras)) {

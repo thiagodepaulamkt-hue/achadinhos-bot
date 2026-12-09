@@ -6,7 +6,7 @@ const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Geck
 
 let etiquetasCache = null
 let etiquetasDe = ''
-export function limparCacheML() { etiquetasCache = null; csrfCache = null; bloqueadoSemLoginAte = 0 }
+export function limparCacheML() { etiquetasCache = null; csrfCache = null; bloqueadoSemLoginAte = 0; guardadas.clear() }
 
 // ---------------------------------------------------------------- link curto (meli.la)
 // O "Gerador de links" do painel de afiliados funciona com a sessão do navegador (cookie).
@@ -180,7 +180,31 @@ async function abrirBusca(url, cookie) {
   return fetch(url, { headers, signal: AbortSignal.timeout(25000) })
 }
 
+// Calma com o ML: no máximo 1 busca a cada ~10-15s; se ele responder 429 ("muitos pedidos"), para 20 min.
+// Cada busca boa fica guardada 3h (a mesma palavra no mesmo período não gera acesso novo).
+let ultimaBusca = 0
+let pausaAte = 0
+const guardadas = new Map()
+
 export async function buscarMercadoLivre(cfg, palavra) {
+  const chave = palavra.trim().toLowerCase()
+  const guardada = guardadas.get(chave)
+  if (guardada && Date.now() - guardada.quando < 3 * 60 * 60 * 1000) return guardada.produtos
+  if (Date.now() < pausaAte) throw new Error(`Mercado Livre em pausa por excesso de pedidos (volta às ${new Date(pausaAte).toTimeString().slice(0, 5)})`)
+  const falta = ultimaBusca + 10000 + Math.random() * 5000 - Date.now()
+  if (falta > 0) await new Promise((r) => setTimeout(r, falta))
+  ultimaBusca = Date.now()
+  try {
+    const produtos = await buscarMercadoLivreAgora(cfg, palavra)
+    guardadas.set(chave, { quando: Date.now(), produtos })
+    if (guardadas.size > 60) guardadas.delete(guardadas.keys().next().value)
+    return produtos
+  } finally {
+    ultimaBusca = Date.now()
+  }
+}
+
+async function buscarMercadoLivreAgora(cfg, palavra) {
   const etiquetas = await etiquetasAfiliado(cfg)
   const slug = palavra.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')
   const url = `https://lista.mercadolivre.com.br/${slug}`
@@ -195,6 +219,10 @@ export async function buscarMercadoLivre(cfg, palavra) {
     if (!cookie) throw new Error('Mercado Livre pediu verificação (login) e não há cookie de sessão no painel: busca do ML pausada')
     resp = await abrirBusca(url, cookie)
     if (BLOQUEIO.test(resp.url)) throw new Error('Mercado Livre pediu verificação mesmo com o seu cookie (cookie vencido?): busca do ML pausada')
+  }
+  if (resp.status === 429) {
+    pausaAte = Date.now() + 20 * 60 * 1000
+    throw new Error(`Mercado Livre pediu para ir devagar (429): busca do ML em pausa por 20 min`)
   }
   if (!resp.ok) throw new Error(`Mercado Livre respondeu ${resp.status} na busca "${palavra}"`)
   const html = await resp.text()
