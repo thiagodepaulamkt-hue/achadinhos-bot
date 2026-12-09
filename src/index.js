@@ -25,6 +25,8 @@ export function log(...a) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 const aleatorio = (min, max) => min + Math.random() * (max - min)
+// Nada pode ficar esperando para sempre (a internet do celular às vezes "congela" uma chamada).
+const comPrazo = (promessa, ms, oque) => Promise.race([promessa, new Promise((_, erro) => setTimeout(() => erro(new Error(`${oque} travou (mais de ${Math.round(ms / 1000)}s)`)), ms))])
 const numeroDe = (jid = '') => jid.split('@')[0].split(':')[0]
 const sem9 = (n) => n.replace(/^(55\d\d)9(\d{8})$/, '$1$2') // celular BR com e sem o 9º dígito
 
@@ -33,7 +35,7 @@ let geracao = 0
 let conectado = false
 let codigoPareamento = null
 let gruposAlvo = [] // [{ id, nome }]
-let postando = false
+let postando = 0 // hora em que a postagem atual começou (0 = nenhuma)
 const sessaoDir = path.join(RAIZ, 'dados', 'sessao')
 
 // ---------------------------------------------------------------- WhatsApp
@@ -158,7 +160,7 @@ async function jidDoNumero(n) {
   if (jidCache[n]) return jidCache[n]
   for (const tentativa of [n, sem9(n), n.replace(/^(55\d\d)(\d{8})$/, '$19$2')]) {
     try {
-      const [r] = await sock.onWhatsApp(tentativa)
+      const [r] = await comPrazo(sock.onWhatsApp(tentativa), 20000, "a consulta do número")
       if (r?.exists) return (jidCache[n] = r.jid)
     } catch { /* tenta o próximo */ }
   }
@@ -172,7 +174,7 @@ async function avisar(tipo, texto) {
   if (!conectado || !cfg.administradores.length) return
   if (ultimoAviso[tipo] && Date.now() - ultimoAviso[tipo] < 3 * 3600 * 1000) return
   ultimoAviso[tipo] = Date.now()
-  for (const n of cfg.administradores) await sock.sendMessage(await jidDoNumero(n), { text: `🤖 ${texto}` }).catch(() => {})
+  for (const n of cfg.administradores) await comPrazo(jidDoNumero(n).then((jid) => sock.sendMessage(jid, { text: `🤖 ${texto}` })), 60000, 'o aviso').catch(() => {})
 }
 
 // No 4G a conexão do WhatsApp cai e volta sozinha (408). Em vez de desistir, espera ela voltar.
@@ -221,10 +223,10 @@ async function subirFoto(foto, texto) {
   for (let tentativa = 1; tentativa <= 4; tentativa++) {
     if (!(await esperarConexao())) { ultimoErro = new Error('WhatsApp desconectado'); continue }
     try {
-      const { imageMessage } = await prepareWAMessageMedia(
+      const { imageMessage } = await comPrazo(prepareWAMessageMedia(
         { image: foto.imagem, caption: texto, ...(foto.jpegThumbnail && { jpegThumbnail: foto.jpegThumbnail }) },
         { upload: sock.waUploadToServer, logger: pino({ level: 'silent' }), mediaUploadTimeoutMs: 60000 },
-      )
+      ), 120000, 'subir a foto')
       return imageMessage
     } catch (e) {
       ultimoErro = e
@@ -244,9 +246,9 @@ async function enviar(jid, midia, texto) {
     try {
       if (midia) {
         const msg = generateWAMessageFromContent(jid, { imageMessage: midia }, { userJid: sock.user.id })
-        await sock.relayMessage(jid, msg.message, { messageId: msg.key.id })
+        await comPrazo(sock.relayMessage(jid, msg.message, { messageId: msg.key.id }), 90000, 'o envio')
       } else {
-        await sock.sendMessage(jid, { text: texto })
+        await comPrazo(sock.sendMessage(jid, { text: texto }), 90000, 'o envio')
       }
       return
     } catch (e) {
@@ -273,14 +275,16 @@ async function gerarPrevia(forcar = {}) {
 
 /** destino: 'grupos' | 'admin' | jid */
 async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotulo = '' } = {}) {
-  if (postando) throw new Error('Já tem uma postagem em andamento, aguarde.')
+  // Uma postagem não dura mais que uns 10 min; se a marca é mais velha que 20 min, ela travou: libera.
+  if (postando && Date.now() - postando < 20 * 60 * 1000) throw new Error('Já tem uma postagem em andamento, aguarde.')
+  if (postando) log('   (a postagem anterior tinha travado; liberando)')
   if (!conectado) log('   (WhatsApp reconectando, esperando até 3 minutos...)')
   if (!(await esperarConexao())) throw new Error('O robô não está conectado ao WhatsApp.')
-  postando = true
+  const minha = (postando = Date.now())
   try {
     const teste = destino !== 'grupos'
     log(`${teste ? '🧪 Teste' : '🚀 Postando'} ${rotulo} → ${plataforma ? NOME_PLATAFORMA[plataforma] : 'qualquer loja'} / ${tipo || 'qualquer tipo'}`)
-    const { produto, palavra } = await escolherProduto(cfg, { plataforma, tipo, log, avisar })
+    const { produto, palavra } = await comPrazo(escolherProduto(cfg, { plataforma, tipo, log, avisar }), 8 * 60 * 1000, 'a escolha do produto')
     const texto = montarMensagem(produto, cfg)
     log(`   ✔ ${NOME_PLATAFORMA[produto.plataforma]} | ${produto.tipo} | ${produto.comissao ?? "?"}% | R$ ${produto.preco} | ${produto.titulo.slice(0, 60)}`)
 
@@ -308,7 +312,7 @@ async function postar({ destino = 'grupos', plataforma = null, tipo = null, rotu
     if (!teste) marcarPostado(produto, cfg, palavra)
     return { produto, texto }
   } finally {
-    postando = false
+    if (postando === minha) postando = 0
   }
 }
 
