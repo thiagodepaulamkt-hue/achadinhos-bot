@@ -7,13 +7,15 @@ const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)]
 const normalizar = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 // É muda/planta viva? (e não vaso, adubo, semente etc. que aparecem nas buscas de muda)
-const SINAL_MUDA = /\b(mudas?|enxertad[ao]s?|orquideas?|rosas? do deserto|bonsai|suculentas?|cactos?|cactus|plantas? (vivas?|naturais?|adultas?)|bulbos?|rizomas?)\b/
+const SINAL_MUDA = /\b(mudas?|enxertad[ao]s?|orquideas?|rosas? do deserto|bonsai|suculentas?|cactos?|cactus|plantas? (vivas?|naturais?|adultas?)|bulbos?|rizomas?|clonad[ao]s?|alporquia|ja produz|produzindo|producao rapida|prontas? para (o )?plantio)\b/
 const NAO_MUDA = /\b(vasos?|cachepots?|substratos?|adubos?|fertilizantes?|suportes?|sementes?|artificia(l|is)|enfeites?|quadros?|adesivos?|tesouras?|regador(es)?|livros?|vitaminas?|estampas?|capas?|luminarias?|bandejas?|tubetes?|sacos?|sacolas?|plasticos?|embalage(m|ns)|etiquetas?|placas?|kit ferramentas?|bebedouros?|irrigadores?|gotejadores?|pratos?|ancinhos?|enxadas?|telas?|sombrites?|estufas?)\b/
 export const ehMuda = (titulo) => {
-  const t = normalizar(titulo)
+  const t0 = normalizar(titulo)
+  // "Muda de jabuticaba + adubo natural": o brinde depois do "+" não transforma a muda em adubo
+  const t = SINAL_MUDA.test(t0.split('+')[0]) ? t0.replace(/\+\s*(adubo|substrato|fertilizante|vaso|brinde)s?\b.*$/, '') : t0
   return SINAL_MUDA.test(t) && !NAO_MUDA.test(t) && !/sement|\bseeds?\b|\bsem\. /.test(t) && // pega "sement." abreviado
     !/\bmuda(m)? (de )?cor|\bmuda(m)? de (temperatura|tom|forma)|\b(squishy|fidget|toys?|sensorial|anti.?stress|caneca|copo|garrafa|camiseta|esmalte|batom|pelucia|led|lampada)\b/.test(t) && // "muda" do verbo mudar
-    !/\b(fibras?|musgos?|esfagno|sphagnum|frisador(es)?|eva|gel|hidrogel|hidrosilo|arranhador(es)?|gatos?|cachorros?|pets?|formato|moldes?|forminhas?|artesanato|coco|cascas?|pedras?|cascalhos?|argila|carvao|xaxim|casca de pinus|perlita|vermiculita|enraizador|hormonio|clips?|presilhas?|grampos?|amarrilhos?|arames?|cordas?|pulverizador(es)?|kit cultivo|npk|calcario|(micro)?nutrientes?|nutric(ao|oes)|osmocote|bokashi|farinha de osso|torta de mamona|inseticidas?|fungicidas?|defensivos?|neem|cupinicida|formicida|crescimento e floracao|miniaturas?|maquetes?|ameixas?|frutas? secas?|tint|labial|batom|capotraste|violao|guitarra|cavadeiras?|pacotes?|stencil|cortador(es)?|floral|simulad[ao]s?|buques?|noiva|remedios?|penas|passaros?|ferramentas?|transplante|decorac(ao|oes)|decorativ[ao]s?|chaveiros?|bijuterias?|brincos?|colares?|pingentes?|tecidos?|toalhas?|almofadas?|papel|quadros?|pinturas?|imas?)\b/.test(t) // acessórios que citam a planta
+    !/\b(fibras?|musgos?|esfagno|sphagnum|frisador(es)?|eva|gel|hidrogel|hidrosilo|arranhador(es)?|gatos?|cachorros?|pets?|formato|moldes?|forminhas?|artesanato|coco|cascas?|pedras?|cascalhos?|argila|carvao|xaxim|casca de pinus|perlita|vermiculita|enraizador|hormonio|clips?|presilhas?|grampos?|amarrilhos?|arames?|cordas?|pulverizador(es)?|kit cultivo|npk|calcario|(micro)?nutrientes?|nutric(ao|oes)|osmocote|bokashi|farinha de osso|torta de mamona|inseticidas?|fungicidas?|defensivos?|neem|cupinicida|formicida|crescimento e floracao|miniaturas?|maquetes?|ameixas?|frutas? secas?|tint|labial|batom|capotraste|violao|guitarra|cavadeiras?|pacotes? (para|p) mudas?|saquinhos?|stencil|cortador(es)?|floral|simulad[ao]s?|buques?|noiva|remedios?|penas|passaros?|ferramentas?|transplante|decorac(ao|oes)|decorativ[ao]s?|chaveiros?|bijuterias?|brincos?|colares?|pingentes?|tecidos?|toalhas?|almofadas?|papel|quadros?|pinturas?|imas?)\b/.test(t) // acessórios que citam a planta
 }
 
 // O título precisa ter pelo menos uma palavra importante da busca (evita "brinquedo" na busca "regador").
@@ -65,6 +67,9 @@ export const MUDAS_MAIS_VENDIDAS = {
   'muda de lichia': 2, 'muda de abacate': 2, 'muda de manga': 2, 'muda de figo': 2,
   'philodendron': 2, 'hoya': 2, 'anturio': 2, 'jiboia planta': 2, 'espada de sao jorge': 2,
   'suculentas naturais': 2, 'echeveria': 2, 'cacto natural': 2, 'bonsai': 2, 'orquidea adulta': 2,
+  'muda orquidea': 4, 'muda planta': 3, 'muda frutifera': 3, 'orquidea cymbidium': 2, 'orquidea thyrsiflorum': 2,
+  'muda de goiaba': 2, 'muda de agapanto': 2, 'muda de pequi': 1, 'muda de podocarpo': 1, 'muda de erica': 1,
+  'muda chuva de prata': 1, 'muda limao taiti': 2, 'muda jabuticaba olho de boi': 2, 'muda de pitanga': 1, 'muda de maracuja': 1,
   'muda de bougainville': 2, 'rosa trepadeira': 2, 'muda de azaleia': 2, 'muda de jasmim': 2, 'muda de lavanda': 2, 'muda de hortensia': 2,
 }
 
