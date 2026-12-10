@@ -86,7 +86,7 @@ function ordemDasPalavras(cfg, tipo) {
   return sorteio.sort((a, b) => b[1] - a[1]).map(([w]) => w)
 }
 
-const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação|em pausa|\(429\)/ // credencial faltando ou bloqueio: não insiste na plataforma
+const ERRO_FATAL = /config\.json|matt_word|error \[100(2\d|3\d)\]|pediu verificação|pediu captcha|em pausa|\(429\)/ // credencial faltando ou bloqueio: não insiste na plataforma
 
 async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = plataforma === 'mercadolivre' ? 3 : 6) {
   const ordem = ordemDasPalavras(cfg, tipo)
@@ -98,7 +98,7 @@ async function tentar(cfg, plataforma, tipo, log, avisar, maxPalavras = platafor
     } catch (e) {
       log(`   ⚠️  ${e.message}`)
       if (ERRO_FATAL.test(e.message)) {
-        if (/pediu verificação/.test(e.message)) avisar?.("ml-bloqueado", "⚠️ O Mercado Livre bloqueou a busca de produtos (" + e.message + "). Enquanto isso, os horários do ML usam a Shopee. Cole um cookie novo no painel → Contas (pegue com o ML aberto e logado no Chrome).")
+        if (/pediu verificação|pediu captcha/.test(e.message)) avisar?.("ml-bloqueado", "⚠️ O Mercado Livre bloqueou a busca de produtos (" + e.message + "). Enquanto isso, os horários do ML usam a Shopee. Cole um cookie novo no painel → Contas (pegue com o ML aberto e logado no Chrome).")
         return { erro: e.message }
       }
       continue

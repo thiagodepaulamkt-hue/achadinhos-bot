@@ -6,7 +6,7 @@ const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Geck
 
 let etiquetasCache = null
 let etiquetasDe = ''
-export function limparCacheML() { etiquetasCache = null; csrfCache = null; bloqueadoSemLoginAte = 0; guardadas.clear() }
+export function limparCacheML() { etiquetasCache = null; csrfCache = null; bloqueadoSemLoginAte = 0; logadoPausadoAte = 0; guardadas.clear() }
 
 // ---------------------------------------------------------------- link curto (meli.la)
 // O "Gerador de links" do painel de afiliados funciona com a sessão do navegador (cookie).
@@ -171,7 +171,9 @@ export function cardParaProduto(card, cfg, etiquetas) {
 // Desde 07/12/2026 o ML pede login para visitas automáticas. Sem login bloqueado, a busca usa a sua sessão
 // (o mesmo cookie do link curto), como se você abrisse a busca no navegador. Volume baixo: ~1 busca por horário.
 let bloqueadoSemLoginAte = 0
-const BLOQUEIO = /account-verification|negative_traffic|\/gz\/|login\./
+const BLOQUEIO = /account-verification|negative_traffic|\/gz\/|login\.|captcha|risk-verification/
+// Captcha com o seu cookie = o ML desconfiou da sua conta. Não insiste (protege a conta de afiliado): para 12h.
+let logadoPausadoAte = 0
 
 async function abrirBusca(url, cookie) {
   const headers = cookie
@@ -216,8 +218,13 @@ async function buscarMercadoLivreAgora(cfg, palavra) {
     if (BLOQUEIO.test(resp.url)) { bloqueadoSemLoginAte = Date.now() + 6 * 60 * 60 * 1000; resp = null; semLogin = false }
   }
   if (!resp) {
+    if (Date.now() < logadoPausadoAte) throw new Error(`Mercado Livre pediu captcha na sua conta: busca do ML em pausa até ${new Date(logadoPausadoAte).toTimeString().slice(0, 5)} para proteger a conta`)
     if (!cookie) throw new Error('Mercado Livre pediu verificação (login) e não há cookie de sessão no painel: busca do ML pausada')
     resp = await abrirBusca(url, cookie)
+    if (/captcha|risk-verification/.test(resp.url)) {
+      logadoPausadoAte = Date.now() + 12 * 60 * 60 * 1000
+      throw new Error('Mercado Livre pediu captcha na sua conta: busca do ML em pausa por 12h para proteger a conta')
+    }
     if (BLOQUEIO.test(resp.url)) throw new Error('Mercado Livre pediu verificação mesmo com o seu cookie (cookie vencido?): busca do ML pausada')
   }
   if (resp.status === 429) {
