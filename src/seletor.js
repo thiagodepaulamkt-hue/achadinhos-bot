@@ -39,6 +39,7 @@ export function motivoRecusa(p, cfg, tipo, palavra) {
   if (tipo === 'muda' && !ehMuda(p.titulo)) return 'não é muda'
   if (tipo === 'outro' && ehMuda(p.titulo)) return 'é muda (horário de outros produtos)'
   if (palavra && !temAVerComBusca(p.titulo, palavra)) return 'não tem a ver com a busca'
+  if (tipo === 'outro') { const m = motivoTema(p); if (m) return m }
   const regras = cfg[p.plataforma] || {}
   if (regras.vendasMinimas && p.vendidos < regras.vendasMinimas) return 'poucas vendas'
   if (regras.notaMinima && p.nota != null && p.nota < regras.notaMinima) return 'nota baixa'
@@ -73,6 +74,56 @@ export const MUDAS_MAIS_VENDIDAS = {
   'muda de bougainville': 2, 'rosa trepadeira': 2, 'muda de azaleia': 2, 'muda de jasmim': 2, 'muda de lavanda': 2, 'muda de hortensia': 2,
 }
 
+// Outros produtos (vasos, adubos, venenos para pragas, enfeites...). Peso maior = sai mais vezes.
+// Estes pesos valem mesmo se a palavra também estiver no painel (assim o sombrite fica raro).
+export const OUTROS_MAIS_VENDIDOS = {
+  // adubos e cuidados de orquídea (o que mais sai)
+  'adubo para orquidea': 5, 'fertilizante para orquidea': 4, 'substrato para orquidea': 3, 'vaso para orquidea': 4,
+  'adubo forth orquidea': 3, 'b1 vitamina orquidea': 2, 'adubo osmocote': 3, 'adubo para rosa do deserto': 2,
+  // adubos diversos
+  'adubo npk': 3, 'adubo organico': 3, 'humus de minhoca': 3, 'bokashi adubo': 2, 'farinha de osso adubo': 2,
+  'torta de mamona': 2, 'adubo liquido plantas': 3, 'adubo para suculentas': 2, 'adubo para frutiferas': 2,
+  'fertilizante foliar': 2, 'substrato para plantas': 2, 'terra vegetal adubada': 2, 'enraizador de mudas': 2,
+  // pragas e doenças
+  'inseticida para plantas': 4, 'fungicida para plantas': 4, 'oleo de neem': 3, 'inseticida cochonilha': 2,
+  'calda bordalesa': 2, 'formicida jardim': 2,
+  // vasos
+  'vaso para plantas': 4, 'vaso autoirrigavel': 3, 'vaso de ceramica': 3, 'cachepot': 2, 'vaso suspenso': 2,
+  'vaso de cimento': 2, 'vaso grande para plantas': 2, 'kit vasos': 2,
+  // enfeites de jardim
+  'enfeite de jardim': 3, 'gnomo de jardim': 2, 'luminaria solar jardim': 3, 'estatua jardim': 2,
+  'sino dos ventos': 2, 'fonte de agua jardim': 2, 'cordao de luz solar': 2, 'pedras decorativas jardim': 1,
+  // ferramentas e rega
+  'kit jardinagem': 3, 'tesoura de poda': 3, 'pulverizador jardim': 2, 'regador': 2, 'mangueira jardim': 2,
+  'irrigacao gotejamento': 2, 'luva jardinagem': 1, 'suporte para vasos': 2, 'prateleira para plantas': 2,
+  'horta vertical': 1, 'mini estufa': 1, 'sementes horta': 1, 'sementes de flores': 1,
+  'tela sombrite': 0.3,
+}
+
+// Tipo do produto, para não repetir o mesmo tipo seguido (e o sombrite só de vez em quando).
+const TEMAS = [
+  ['sombrite', /\b(sombrite|tela de sombreamento|tela sombra|telas? (de )?sombr)/],
+  ['inseticida', /\b(inseticidas?|fungicidas?|neem|cochonilha|pragas?|formicida|bordalesa|acaricida)\b/],
+  ['adubo', /\b(adubos?|fertilizantes?|npk|osmocote|bokashi|humus|torta de mamona|farinha de osso|enraizador|vitamina|b1|forth)\b/],
+  ['substrato', /\b(substratos?|terra|casca de pinus|perlita|vermiculita|musgo|esfagno|sphagnum)\b/],
+  ['vaso', /\b(vasos?|cachepots?|jardineiras?)\b/],
+  ['enfeite', /\b(enfeites?|gnomos?|estatuas?|esculturas?|sinos? dos ventos|fontes?|luminarias?|luz solar|cordao de luz|decorativ)/],
+  ['ferramenta', /\b(tesouras?|podador|pulverizador(es)?|regador(es)?|mangueiras?|irrigac|gotejamento|luvas?|ferramentas?|pa de jardim|ancinho|kit jardinagem)/],
+  ['suporte', /\b(suportes?|prateleiras?|floreiras?|horta vertical|trelica)\b/],
+  ['semente', /\bsement/],
+  ['estufa', /\bestufas?\b/],
+]
+export const temaDe = (titulo) => (TEMAS.find(([, re]) => re.test(normalizar(titulo))) || ['outro'])[0]
+
+function motivoTema(p) {
+  const tema = temaDe(p.titulo)
+  if (tema === 'outro') return null
+  const hist = getEstado().historico.filter((h) => h.tipo === 'outro')
+  if (hist.slice(0, 3).some((h) => temaDe(h.titulo) === tema)) return `mesmo tipo (${tema}) postado há pouco`
+  if (tema === 'sombrite' && hist.some((h) => temaDe(h.titulo) === 'sombrite' && Date.now() - Date.parse(h.quando) < 48 * 3600e3)) return 'sombrite só de 2 em 2 dias'
+  return null
+}
+
 // Ordem das palavras: sorteio com peso (as mais vendidas saem antes com mais frequência);
 // as usadas há pouco ficam por último, para variar.
 function ordemDasPalavras(cfg, tipo) {
@@ -80,6 +131,9 @@ function ordemDasPalavras(cfg, tipo) {
   const pesos = new Map(base.map((w) => [w, 1]))
   if (tipo === 'muda' && cfg.mudas?.preferirMaisVendidas !== false) {
     for (const [w, peso] of Object.entries(MUDAS_MAIS_VENDIDAS)) pesos.set(w, Math.max(peso, pesos.get(w) || 0))
+  }
+  if (tipo !== 'muda' && cfg.mudas?.preferirMaisVendidas !== false) {
+    for (const [w, peso] of Object.entries(OUTROS_MAIS_VENDIDOS)) pesos.set(w, peso)
   }
   const recentes = new Set(getEstado().ultimasPalavras)
   const sorteio = [...pesos].map(([w, peso]) => [w, Math.random() ** (1 / peso) - (recentes.has(w) ? 1 : 0)])
