@@ -42,7 +42,7 @@ const sessaoDir = path.join(RAIZ, 'dados', 'sessao')
 // Versão do WhatsApp Web que o robô diz usar. Se ficar velha, o WhatsApp recusa a conexão (erro 405).
 // A Baileys mudou de pasta no GitHub e a função dela (fetchLatestBaileysVersion) passou a cair na versão
 // antiga embutida; por isso lemos o arquivo no lugar novo e, se falhar, usamos a reserva abaixo.
-const VERSAO_RESERVA = [2, 3000, 1056491763] // atualizada em 05/12/2026
+const VERSAO_RESERVA = [2, 3000, 1058448691] // atualizada em 11/12/2026
 const FONTES_VERSAO = [
   'https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/packages/baileys/src/Defaults/baileys-version.json',
   'https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json',
@@ -102,7 +102,10 @@ async function iniciar() {
         codigoPareamento = c.match(/.{1,4}/g).join('-')
         log(`📲 CÓDIGO DE PAREAMENTO: ${codigoPareamento} (digite no WhatsApp do chip → Dispositivos conectados → Conectar com número de telefone)`)
       } catch (e) {
-        log('Falha ao pedir código de pareamento:', e.message)
+        const msg = String(e?.message || e)
+        log('Falha ao pedir código de pareamento:', msg)
+        if (/rate|overlimit|429/i.test(msg)) log('   ⏳ O WhatsApp limitou os pedidos de código (muitos seguidos). Espere 1 hora sem tocar em "Gerar código novo" e tente uma vez só.')
+        else if (/bad.?request|400/i.test(msg)) log('   ☎️ O WhatsApp recusou o número. Confira em Contas o número do chip, com DDD (ex.: 37 99999-9999).')
       }
     }
     if (connection === 'open') {
