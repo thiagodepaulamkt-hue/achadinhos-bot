@@ -31,7 +31,7 @@ export function planoDoHorario(cfg, hora, data) {
     const daLoja = cfg.horarios.filter((_, k) => ordem[k % ordem.length] === plataforma).length
     const p = plataforma === 'mercadolivre'
       ? Math.min(1, Math.max(0, Number(cfg.mudas.proporcaoML ?? 0.75)))
-      : Math.min(1, Math.max(0, Number(cfg.mudas.mudasShopeePorDia ?? 4) / (daLoja || 1)))
+      : Math.min(1, Math.max(0, Number(cfg.mudas.mudasShopeePorDia ?? 7) / (daLoja || 1)))
     const j = cfg.horarios.slice(0, i + 1).filter((_, k) => ordem[k % ordem.length] === plataforma).length - 1 + numDia
     return { plataforma, tipo: Math.ceil((j + 1) * p - 1e-9) > Math.ceil(j * p - 1e-9) ? 'muda' : 'outro' }
   }

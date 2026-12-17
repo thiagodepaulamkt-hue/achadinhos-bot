@@ -39,7 +39,7 @@
   "mudas": {
     "modo": "mercadolivre",
     "proporcaoML": 0.75,
-    "mudasShopeePorDia": 4,
+    "mudasShopee": 7,
     "intercalar": true,
     "inverterACadaDia": true
   },

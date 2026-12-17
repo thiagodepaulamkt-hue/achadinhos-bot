@@ -25,6 +25,8 @@ export function temAVerComBusca(titulo, palavra) {
   const chaves = normalizar(palavra).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['para', 'muda', 'mudas', 'plantas', 'planta', 'jardim', 'kit'].includes(w)).map(raiz)
   return !chaves.length || chaves.some((w) => t.includes(w))
 }
+// Fora do tema jardinagem, mesmo com nome de planta ("Desinfetante Orquídea Negra", "Esmalte Orquídea").
+const FORA_DO_TEMA = /\b(desinfetantes?|limpeza|limpa ?(pisos?|tudo|vidros?)|multiuso|detergentes?|amaciantes?|lava ?roupas?|sabao|sabonetes?|alvejante|agua sanitaria|cloro|lustra ?moveis|odorizador(es)?|aromatizador(es)?|aromatizante|difusor(es)?|home ?spray|essencias?|fragrancias?|perfumes?|colonias?|deo ?colonia|body ?splash|desodorantes?|hidratantes?|cremes?|locao|shampoos?|condicionador(es)?|oleo corporal|velas? aromaticas?|sache|unhas?|esmaltes?|manicure|pedicure|nail|cuticulas?|francesinha|top ?coat|base coat|alongamento|tips|lixa de unha|gel de unha|adesivos? de unha|maquiagem|cilios?)\b/
 export function motivoRecusa(p, cfg, tipo, palavra) {
   // ML não informa comissão por produto: sem a % da categoria, passa direto. Shopee informa e é checada.
   // Mudas de verdade na Shopee pagam ~3%: elas têm um mínimo próprio (usado quando o ML está barrado).
@@ -35,6 +37,7 @@ export function motivoRecusa(p, cfg, tipo, palavra) {
   if (cfg.precoMaximo && p.preco > cfg.precoMaximo) return 'preço acima do máximo'
   const t = normalizar(p.titulo)
   const proibida = cfg.palavrasProibidas.find((w) => t.includes(normalizar(w)))
+  if (FORA_DO_TEMA.test(t)) return 'fora do tema (limpeza, perfumaria ou unhas)'
   if (proibida) return `palavra proibida "${proibida}"`
   if (tipo === 'muda' && !ehMuda(p.titulo)) return 'não é muda'
   if (tipo === 'outro' && ehMuda(p.titulo)) return 'é muda (horário de outros produtos)'
@@ -91,11 +94,11 @@ export const OUTROS_MAIS_VENDIDOS = {
   'vaso para plantas': 4, 'vaso autoirrigavel': 3, 'vaso de ceramica': 3, 'cachepot': 2, 'vaso suspenso': 2,
   'vaso de cimento': 2, 'vaso grande para plantas': 2, 'kit vasos': 2,
   // enfeites de jardim
-  'enfeite de jardim': 3, 'gnomo de jardim': 2, 'luminaria solar jardim': 3, 'estatua jardim': 2,
-  'sino dos ventos': 2, 'fonte de agua jardim': 2, 'cordao de luz solar': 2, 'pedras decorativas jardim': 1,
+  'enfeite de jardim': 3, 'gnomo de jardim': 2, 'luminaria solar jardim': 0.4, 'estatua jardim': 2,
+  'sino dos ventos': 2, 'fonte de agua jardim': 1, 'cordao de luz solar': 0.3, 'pedras decorativas jardim': 1,
   // ferramentas e rega
-  'kit jardinagem': 3, 'tesoura de poda': 3, 'pulverizador jardim': 2, 'regador': 2, 'mangueira jardim': 2,
-  'irrigacao gotejamento': 2, 'luva jardinagem': 1, 'suporte para vasos': 2, 'prateleira para plantas': 2,
+  'kit jardinagem': 3, 'tesoura de poda': 3, 'pulverizador jardim': 2, 'regador': 2, 'mangueira jardim': 0.3,
+  'irrigacao gotejamento': 0.5, 'luva jardinagem': 1, 'suporte para vasos': 2, 'prateleira para plantas': 2,
   'horta vertical': 1, 'mini estufa': 1, 'sementes horta': 1, 'sementes de flores': 1,
   'tela sombrite': 0.3,
 }
@@ -103,6 +106,8 @@ export const OUTROS_MAIS_VENDIDOS = {
 // Tipo do produto, para não repetir o mesmo tipo seguido (e o sombrite só de vez em quando).
 const TEMAS = [
   ['sombrite', /\b(sombrite|tela de sombreamento|tela sombra|telas? (de )?sombr)/],
+  ['mangueira', /\b(mangueiras?|esguichos?|enrolador(es)?|carretel|irrigac|gotejamento|aspersor(es)?)/],
+  ['luminaria', /\b(luminarias?|luz solar|luzes|cordao de luz|led|lampadas?|refletor(es)?|balizador(es)?|espeto solar|solar)\b/],
   ['inseticida', /\b(inseticidas?|fungicidas?|neem|cochonilha|pragas?|formicida|bordalesa|acaricida)\b/],
   ['adubo', /\b(adubos?|fertilizantes?|npk|osmocote|bokashi|humus|torta de mamona|farinha de osso|enraizador|vitamina|b1|forth)\b/],
   ['substrato', /\b(substratos?|terra|casca de pinus|perlita|vermiculita|musgo|esfagno|sphagnum)\b/],
@@ -113,6 +118,7 @@ const TEMAS = [
   ['semente', /\bsement/],
   ['estufa', /\bestufas?\b/],
 ]
+const RAROS = ['sombrite', 'mangueira', 'luminaria']
 export const temaDe = (titulo) => (TEMAS.find(([, re]) => re.test(normalizar(titulo))) || ['outro'])[0]
 
 function motivoTema(p) {
@@ -120,7 +126,7 @@ function motivoTema(p) {
   if (tema === 'outro') return null
   const hist = getEstado().historico.filter((h) => h.tipo === 'outro')
   if (hist.slice(0, 3).some((h) => temaDe(h.titulo) === tema)) return `mesmo tipo (${tema}) postado há pouco`
-  if (tema === 'sombrite' && hist.some((h) => temaDe(h.titulo) === 'sombrite' && Date.now() - Date.parse(h.quando) < 48 * 3600e3)) return 'sombrite só de 2 em 2 dias'
+  if (RAROS.includes(tema) && hist.some((h) => temaDe(h.titulo) === tema && Date.now() - Date.parse(h.quando) < 48 * 3600e3)) return `${tema} só de 2 em 2 dias`
   return null
 }
 
