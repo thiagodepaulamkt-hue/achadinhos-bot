@@ -171,13 +171,9 @@ async function jidDoNumero(n) {
 }
 
 // Avisos pro seu WhatsApp pessoal (no máximo 1 do mesmo tipo a cada 3h)
-const ultimoAviso = {}
+// Avisos ficam só no Registro do painel: nada é enviado para o WhatsApp do dono.
 async function avisar(tipo, texto) {
   log(texto)
-  if (!conectado || !cfg.administradores.length) return
-  if (ultimoAviso[tipo] && Date.now() - ultimoAviso[tipo] < 3 * 3600 * 1000) return
-  ultimoAviso[tipo] = Date.now()
-  for (const n of cfg.administradores) await comPrazo(jidDoNumero(n).then((jid) => sock.sendMessage(jid, { text: `🤖 ${texto}` })), 60000, 'o aviso').catch(() => {})
 }
 
 // No 4G a conexão do WhatsApp cai e volta sozinha (408). Em vez de desistir, espera ela voltar.
@@ -419,7 +415,7 @@ function resumo() {
 function alertasConfig() {
   const a = []
   if (!cfg.numeroWhatsApp) a.push('Falta o número do chip dos achadinhos (Contas).')
-  if (!cfg.administradores.length) a.push('Falta seu número pessoal (Contas), para testes e avisos.')
+  if (!cfg.administradores.length) a.push('Falta seu número pessoal (Contas), para as prévias de teste.')
   if (cfg.plataformas.includes('shopee') && (!cfg.shopee.appId || !cfg.shopee.secret)) a.push('Shopee desligada: falta AppID e Secret da Open API (Contas).')
   if (cfg.plataformas.includes('mercadolivre') && !cfg.mercadolivre.linkAfiliadoExemplo) a.push('Mercado Livre desligado: falta um link de afiliado meli.la da sua conta (Contas). Sem ele o robô não sabe para qual conta vai a comissão.')
   if (cfg.plataformas.includes('mercadolivre') && !cfg.mercadolivre.cookieSessao) a.push('Links do ML vão sair longos: cole o cookie de sessão do ML para gerar meli.la (Contas).')
